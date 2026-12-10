@@ -77,6 +77,7 @@
   .verdict-label { font-size: 13px; font-weight: 700; margin-top: 2px; color: var(--c); }
   .verdict-sub { font-size: 11px; color: var(--text3); margin-top: 4px; }
 
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .incomplete { color: #b45309; font-weight: 700; }
   .bp-alert { background: #fef2f2; border: 1.5px solid #d52222; color: #7f1d1d; border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; font-size: 13px; line-height: 1.45; }
   .bp-alert b { display: inline; }
@@ -180,6 +181,7 @@
 </head>
 <body>
 <div class="app" id="app"></div>
+<div id="live" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
 
 <script src="common.js"></script>
 <script>
@@ -309,7 +311,9 @@ function endCampaign(cid) {
   render();
 }
 function deleteMeasure(id) {
-  measures = measures.filter(m => m.id !== id); saveMeasures(); render();
+  const m = measures.find(x => x.id === id); if (!m) return;
+  if (!confirm(`Supprimer la mesure ${m.sys}/${m.dia} du ${fmtDate(m.ts)} à ${fmtTime(m.ts)} ?`)) return;
+  measures = measures.filter(x => x.id !== id); saveMeasures(); render();
 }
 function deleteCampaign(cid) {
   if (!confirm("Supprimer ce cycle et ses mesures ?")) return;
@@ -339,10 +343,16 @@ function buildReport(cid) {
   const ms = campMeasures(cid);
   const L = [];
   L.push("Automesure tensionnelle — cycle « règle des 3 » (matin/soir, 3 jours)");
-  L.push("Période : " + fmtDate(c.startedAt) + (c.endedAt ? " → " + fmtDate(c.endedAt) : ""));
+  // Période = première → dernière MESURE (la date de clôture peut être bien plus tard).
+  const first = ms[0].ts, last = ms[ms.length - 1].ts;
+  L.push("Période : " + fmtDate(first) + (dayKey(first) !== dayKey(last) ? " → " + fmtDate(last) : ""));
   L.push("");
   L.push("Moyenne : " + st.sys + "/" + st.dia + " mmHg" + (st.pulse ? " · " + st.pulse + " bpm" : "")
     + " — " + BP_LEVELS[st.lvl].label);
+  [["morning", "matin"], ["evening", "soir"]].forEach(([slot, lbl]) => {
+    const sm = ms.filter(m => slotOf(m.ts) === slot);
+    if (sm.length) L.push("  " + lbl + " : " + mean(sm.map(m => m.sys)) + "/" + mean(sm.map(m => m.dia)) + " mmHg (" + sm.length + " mesures)");
+  });
   L.push("Calculée sur " + st.count + " mesures · seuil HAS automesure " + TH_SYS + "/" + TH_DIA + " mmHg");
   if (!st.complete) L.push("Cycle incomplet : " + st.filled + "/" + TOTAL + " mesures du protocole — manque " + st.missing.join(", "));
   L.push("");
@@ -352,9 +362,17 @@ function buildReport(cid) {
     const dk = dayKey(m.ts);
     if (dk !== curDay) { curDay = dk; L.push("— " + fmtDate(m.ts)); }
     const slot = slotOf(m.ts) === "morning" ? "matin" : "soir ";
+    const rest = Number(m.rest);
     L.push("  " + slot + " " + fmtTime(m.ts) + "  " + m.sys + "/" + m.dia
-      + (m.pulse ? " · " + m.pulse + " bpm" : ""));
+      + (m.pulse ? " · " + m.pulse + " bpm" : "")
+      + (rest > 0 ? " · après " + fmtDur(rest) + " de repos" : ""));
   });
+  const rests = [...new Set(ms.map(m => Number(m.rest)).filter(r => r > 0))].sort((a, b) => a - b);
+  if (rests.length) {
+    L.push("");
+    L.push("Repos assis avant chaque série (série guidée) : " + rests.map(fmtDur).join(", ")
+      + (rests[0] < 300 ? " — la HAS recommande 5 min" : ""));
+  }
   L.push("");
   L.push("Repères indicatifs (automesure HAS) — ne remplace pas un avis médical.");
   return L.join("\n");
@@ -382,7 +400,11 @@ async function shareReport(cid) {
 function restSec() { const v = parseInt(localStorage.getItem("pock-hta-rest"), 10); return v > 0 ? v : 60; }
 function gapSec()  { const v = parseInt(localStorage.getItem("pock-hta-gap"), 10);  return v > 0 ? v : 30; }
 function setDur(key, sec) { localStorage.setItem("pock-hta-" + key, String(sec)); render(); }
-let guided = null;     // { cid, phase:'rest'|'gap'|'measuring', idx, secsLeft, wakeLock }
+function fmtDur(sec) { return sec >= 60 && sec % 60 === 0 ? (sec / 60) + " min" : sec + " s"; }
+// guided = { cid, phase:'rest'|'gap'|'measuring', idx, endsAt, phaseStart, waited, wakeLock }
+// Le minuteur lit l'heure de fin : un onglet en arrière-plan (setInterval
+// ralenti ou suspendu) ne décale plus le repos.
+let guided = null;
 let guidedTimerId = null;
 
 async function acquireWake() {
@@ -399,42 +421,89 @@ function releaseWake() {
   if (guided) guided.wakeLock = null;
 }
 function stopTick() { clearInterval(guidedTimerId); guidedTimerId = null; }
-function startTick() {
-  stopTick();
-  guidedTimerId = setInterval(() => {
-    if (!guided) { stopTick(); return; }
-    guided.secsLeft--;
-    if (guided.secsLeft <= 0) { stopTick(); guided.phase = "measuring"; render(); }
-    else { const el = document.getElementById("guidedTimer"); if (el) el.textContent = guided.secsLeft; }
-  }, 1000);
+function secsLeft() { return guided ? Math.max(0, Math.ceil((guided.endsAt - Date.now()) / 1000)) : 0; }
+function tick() {
+  if (!guided || guided.phase === "measuring") { stopTick(); return; }
+  const left = secsLeft();
+  if (left <= 0) { stopTick(); toMeasuring(true); }
+  else { const el = document.getElementById("guidedTimer"); if (el) el.textContent = left; }
+}
+function startWait(phase, sec) {
+  guided.phase = phase; guided.phaseStart = Date.now(); guided.endsAt = Date.now() + sec * 1000;
+  stopTick(); guidedTimerId = setInterval(tick, 500);
+}
+function toMeasuring(signal) {
+  guided.waited = Math.round((Date.now() - guided.phaseStart) / 1000);
+  guided.phase = "measuring";
+  if (signal) endSignal();
+  render();
+  announce(`Mesure ${guided.idx + 1} sur ${PER_SLOT} : lance la mesure sur le tensiomètre.`);
 }
 
+// Fin de repos : vibration + bip. L'AudioContext naît sur le geste « Série
+// guidée » (exigence iOS/Chrome), sinon il resterait muet.
+let audioCtx = null;
+function unlockAudio() {
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC && !audioCtx) audioCtx = new AC();
+    if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  } catch (_) { audioCtx = null; }
+}
+function endSignal() {
+  try { if (navigator.vibrate) navigator.vibrate([200, 100, 200]); } catch (_) {}
+  try {
+    if (!audioCtx) return;
+    [0, 0.3].forEach(t => {
+      const o = audioCtx.createOscillator(), g = audioCtx.createGain(), at = audioCtx.currentTime + t;
+      o.frequency.value = 880; g.gain.setValueAtTime(0.2, at); g.gain.exponentialRampToValueAtTime(0.001, at + 0.2);
+      o.connect(g); g.connect(audioCtx.destination); o.start(at); o.stop(at + 0.2);
+    });
+  } catch (_) {}
+}
+// Région live hors de #app (re-rendu complet) : un lecteur d'écran l'entend.
+function announce(msg) { const el = document.getElementById("live"); if (el) el.textContent = msg; }
+
 function startGuided(cid) {
-  guided = { cid, phase: "rest", idx: 0, secsLeft: restSec(), wakeLock: null };
+  unlockAudio();
+  guided = { cid, idx: 0, wakeLock: null };
+  startWait("rest", restSec());
   acquireWake();
-  startTick();
   render();
+  announce(`Repos de ${fmtDur(restSec())} avant la première mesure.`);
 }
 function skipGuidedWait() {   // passer le repos / l'intervalle → mesure tout de suite
   if (!guided) return;
-  stopTick(); guided.phase = "measuring"; render();
+  stopTick(); toMeasuring(false);
 }
 function cancelGuided() {
+  if (!guided) return;
+  const done = guided.idx;
+  if (!confirm(`Arrêter la série ? ${done ? `Les ${done} mesure(s) déjà saisie(s) sont gardées.` : "Aucune mesure n'a encore été saisie dans cette série."}`)) return;
   stopTick(); releaseWake(); guided = null; render();
+  announce("Série arrêtée.");
 }
 function submitGuided() {
   if (!guided) return;
   const v = readBp("inSys", "inDia", "inPulse"); if (!v) return;
-  measures.push({ id: uid(), ts: Date.now(), sys: v.sys, dia: v.dia, pulse: v.pulse, campaignId: guided.cid });
+  const m = { id: uid(), ts: Date.now(), sys: v.sys, dia: v.dia, pulse: v.pulse, campaignId: guided.cid };
+  if (guided.idx === 0) m.rest = guided.waited;   // champ ajouté : repos réellement observé
+  measures.push(m);
   saveMeasures();
-  if (guided.idx < PER_SLOT - 1) { guided.idx++; guided.phase = "gap"; guided.secsLeft = gapSec(); startTick(); }
-  else { stopTick(); releaseWake(); guided = null; }   // série de 3 terminée
-  render();
+  if (guided.idx < PER_SLOT - 1) {
+    guided.idx++; startWait("gap", gapSec()); render();
+    announce(`Mesure enregistrée. Patiente ${fmtDur(gapSec())} avant la mesure ${guided.idx + 1}.`);
+  } else {
+    stopTick(); releaseWake(); guided = null; render();
+    announce("Série terminée : 3 mesures enregistrées.");
+  }
 }
 
-// Réacquérir le wake lock au retour au premier plan (il saute en arrière-plan).
+// Retour au premier plan : réacquérir le wake lock (il saute en arrière-plan)
+// et rattraper un minuteur arrivé à échéance pendant l'absence.
 document.addEventListener("visibilitychange", () => {
-  if (document.visibilityState === "visible" && guided && guided.phase !== "measuring") acquireWake();
+  if (document.visibilityState !== "visible" || !guided || guided.phase === "measuring") return;
+  acquireWake(); tick();
 });
 
 // --- Rendu -----------------------------------------------------------------
@@ -445,13 +514,13 @@ function measureFormHtml(onSubmit, hint) {
       <div class="mf-field"><label for="inPulse">Pouls</label><input id="inPulse" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="—" onkeydown="if(event.key==='Enter'){${onSubmit}}"></div>
       <button class="mf-btn" onclick="${onSubmit}">Valider</button>
     </div>
-    <div class="mf-hint">${hint || ("Horodatage automatique · " + (new Date().getHours() < 12 ? "série du matin" : "série du soir") + " · au repos, assis depuis 5 min")}</div>`;
+    <div class="mf-hint">${hint || ("Horodatage automatique · " + (new Date().getHours() < 12 ? "série du matin" : "série du soir") + " · au repos, assis depuis au moins 5 min (HAS)")}</div>`;
 }
 
 function durationControlHtml() {
   const r = restSec(), g = gapSec();
   const opt = (kind, sec, lbl, cur) => `<button class="dur-btn ${cur === sec ? "on" : ""}" onclick="setDur('${kind}',${sec})">${lbl}</button>`;
-  return `<div class="dur-row"><span class="dur-label">Repos</span>${opt("rest",120,"2 min",r)}${opt("rest",60,"1 min",r)}${opt("rest",30,"30 s",r)}</div>
+  return `<div class="dur-row"><span class="dur-label">Repos</span>${opt("rest",300,"5 min (HAS)",r)}${opt("rest",120,"2 min",r)}${opt("rest",60,"1 min",r)}${opt("rest",30,"30 s",r)}</div>
     <div class="dur-row"><span class="dur-label">Intervalle</span>${opt("gap",60,"60 s",g)}${opt("gap",30,"30 s",g)}${opt("gap",15,"15 s",g)}</div>`;
 }
 
@@ -468,11 +537,11 @@ function guidedCardHtml() {
   }
   const title = g.phase === "rest" ? "Repos avant la 1ʳᵉ mesure" : `Patientez avant la mesure ${g.idx + 1}`;
   const hint = g.phase === "rest"
-    ? "Installe-toi assis, dos appuyé, bras soutenu à hauteur du cœur, sans parler ni croiser les jambes. La mesure démarre à la fin du minuteur."
+    ? `Installe-toi assis, dos appuyé, bras soutenu à hauteur du cœur, sans parler ni croiser les jambes. Repos de ${fmtDur(restSec())}${restSec() < 300 ? " (la HAS recommande 5 min)" : ""} ; la mesure démarre à la fin du minuteur.`
     : "Reste au repos dans la même position. La mesure suivante démarre à la fin du minuteur.";
   return `<div class="card guided">
     <div class="guided-phase">${title}</div>
-    <div class="guided-timer" id="guidedTimer">${g.secsLeft}</div>
+    <div class="guided-timer" id="guidedTimer">${secsLeft()}</div>
     <div style="font-size:12px;color:var(--text3);margin:-2px 0 0">secondes</div>
     <div class="guided-hint">${hint}</div>
     <button class="btn btn-accent btn-full" onclick="skipGuidedWait()">Je suis prêt · passer l'attente</button>
@@ -746,7 +815,14 @@ function render() {
   if (done.length) {
     html += `<div class="card"><div class="card-title">Cycles terminés</div>` + done.map(c => {
       const st = campStats(c.id);
-      if (!st) return "";
+      // Cycle dont toutes les mesures ont été supprimées : visible et supprimable,
+      // plus un fantôme qui compte sans s'afficher.
+      if (!st) return `<div class="hist-block"><div class="hist-item">
+          <div class="hist-info"><div class="hist-main">—</div>
+            <div class="hist-sub">${fmtDate(c.startedAt)} · aucune mesure</div></div>
+          <div class="hist-actions">
+            <button class="btn-ghost" onclick="deleteCampaign('${c.id}')" aria-label="Supprimer le cycle">✕</button></div>
+        </div></div>`;
       const ms = campMeasures(c.id);
       return `<div class="hist-block">
         <div class="hist-item">

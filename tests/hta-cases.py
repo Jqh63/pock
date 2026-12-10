@@ -3,7 +3,8 @@
 
 Cas 0 : un cycle en cours saisi par l'ANCIENNE version (format inchangé) se
 relit tel quel — aucune clé réécrite, rien ne disparaît, le cycle reste actif.
-Cas 1-4 rouges avant fix/hta-verdict-saisie (panel UX du 2026-12-10).
+Cas 1-4 rouges avant fix/hta-verdict-saisie, 5-7 avant fix/hta-pertes-serie
+(panel UX du 2026-12-10).
 Données fictives. Single-engine comme km-cases.py.
 Usage: python3 tests/hta-cases.py [repo_dir]
 """
@@ -44,10 +45,15 @@ def slot3(day, hh, cid, sys_=124, dia=78, pulse=66):
 
 
 class App:
-    def __init__(self, browser, store, now=NOW):
+    def __init__(self, browser, store, now=NOW, clock=False):
         self.ctx = browser.new_context(timezone_id="Europe/Paris", locale="fr-FR")
         self.pg = self.ctx.new_page()
-        self.pg.clock.set_fixed_time(now)
+        # clock=True : horloge pilotée (fast_forward) pour la série guidée.
+        self.pg.add_init_script("window.__vib = []; navigator.vibrate = p => (window.__vib.push(p), true);")
+        if clock:
+            self.pg.clock.install(time=now)
+        else:
+            self.pg.clock.set_fixed_time(now)
         self.dialogs, self.accept = [], True
         self.pg.on("dialog", self._dialog)
         self.pg.goto(f"file://{repo}/hta.html")
@@ -157,6 +163,65 @@ with sync_playwright() as p:
     a.ponctuelle(" 128 ", "82", "")
     s = json.loads(a.stored())
     check("4f 128/82 sans pouls ⇒ pulse null", len(s) == 2 and s[-1]["sys"] == 128 and s[-1]["pulse"] is None, s[-1:])
+    a.ctx.close()
+
+    # 5. Pertes évitées : confirmations, cycle fantôme.
+    a = App(b, {"pock-hta-measures": [meas(ts(9, 8), 131, 84, 70)]})
+    a.accept = False
+    a.pg.click(".hist-actions button[aria-label=Supprimer]")
+    check("5a ✕ mesure : confirmation, annulée ⇒ gardée", len(json.loads(a.stored())) == 1 and "131/84" in (a.dialogs or [""])[-1],
+          (a.stored(), a.dialogs))
+    a.accept = True
+    if a.pg.locator(".hist-actions button[aria-label=Supprimer]").count():
+        a.pg.click(".hist-actions button[aria-label=Supprimer]")
+    check("5b ✕ mesure confirmée ⇒ supprimée", json.loads(a.stored()) == [], a.stored())
+    a.ctx.close()
+    a = App(b, {"pock-hta-campaigns": [{"id": "c0", "startedAt": ts(1, 7), "endedAt": ts(3, 21)}]})
+    check("5c cycle terminé sans mesure : visible dans l'historique", "aucune mesure" in a.pg.inner_text("#app"),
+          a.pg.inner_text("#app")[:200])
+    a.ctx.close()
+
+    # 6. Série guidée : minuteur sur l'heure de fin, signal, annonce, repos noté.
+    cyc = {"pock-hta-measures": [], "pock-hta-campaigns": [{"id": "c1", "startedAt": ts(10, 7), "endedAt": None}]}
+    a = App(b, cyc, clock=True)
+    check("6a repos 5 min (HAS) proposé", a.pg.locator(".dur-btn", has_text="5 min").count() == 1,
+          a.pg.locator(".dur-row").first.inner_text())
+    a.pg.click("text=Série guidée")
+    a.accept = False
+    a.pg.click("text=Arrêter la série", timeout=5000)
+    check("6b « Arrêter la série » : confirmation, annulée ⇒ série continue",
+          a.pg.locator("#guidedTimer").count() == 1 and len(a.dialogs) == 1, a.dialogs)
+    a.ctx.close()
+    a = App(b, cyc, clock=True)
+    a.pg.click("text=Série guidée")
+    # Onglet en arrière-plan : les timers ne tirent qu'une fois sur 65 s.
+    a.pg.clock.fast_forward("01:05")
+    check("6c 65 s écoulées d'un coup ⇒ phase mesure (pas 59 s restantes)",
+          a.pg.locator("#guidedTimer").count() == 0 and "mesure 1 sur 3" in a.text(".guided-phase").lower(), a.text(".guided"))
+    check("6d fin de repos : vibration", a.pg.evaluate("window.__vib.length") >= 1, a.pg.evaluate("window.__vib"))
+    live = a.pg.evaluate("(document.getElementById('live') || {}).textContent || ''")
+    check("6e annonce aria-live « Mesure 1 sur 3 »", "Mesure 1 sur 3" in live, live)
+    if a.pg.locator(".guided #inSys").count():
+        a.pg.fill("#inSys", "127"); a.pg.fill("#inDia", "81"); a.pg.click(".mf-btn")
+    s1 = json.loads(a.stored() or "[]")
+    check("6f repos réellement observé noté sur la 1ʳᵉ mesure", len(s1) == 1 and 64 <= s1[0].get("rest", 0) <= 66, s1)
+    if a.pg.locator("text=Arrêter la série").count():
+        a.pg.click("text=Arrêter la série")
+    check("6g arrêt confirmé : la mesure saisie est gardée", len(json.loads(a.stored())) == 1
+          and a.dialogs and "gardée" in a.dialogs[-1], a.dialogs[-1:])
+    a.ctx.close()
+
+    # 7. Rapport : période = mesures, moyennes matin/soir, repos.
+    ms7 = part[:]
+    ms7[0]["rest"] = 60
+    a = App(b, {"pock-hta-measures": ms7, "pock-hta-campaigns": [{"id": "c0", "startedAt": ts(1, 7), "endedAt": ts(9, 21)}]})
+    rep = a.pg.evaluate("buildReport('c0')")
+    last = a.pg.evaluate(f"fmtDate({ts(2, 19)})")
+    end = a.pg.evaluate(f"fmtDate({ts(9, 21)})")
+    per = [l for l in rep.splitlines() if l.startswith("Période")]
+    check("7a période = dernière mesure, pas la date de clôture", per and last in per[0] and end not in per[0], per)
+    check("7b moyennes matin et soir", "  matin : " in rep and "  soir : " in rep, rep)
+    check("7c repos noté et rappel HAS", "après 1 min de repos" in rep and "la HAS recommande 5 min" in rep, rep)
     a.ctx.close()
 
     b.close()
