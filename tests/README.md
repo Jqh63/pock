@@ -17,6 +17,12 @@ not block. `.github/workflows/tests.yml` runs `sync/tests` and the pre-push benc
   reading yet, return reading after contract end, allowance already exceeded,
   stale reading, small overrun. Checks every widget tells the same story.
   Single-engine. Run it after touching `suivi-km-loa.html`.
+- `hta-cases.py` — real use cases of the blood-pressure app (fixed clock,
+  Europe/Paris): a cycle in progress saved by the previous version is read back
+  untouched (no key rewritten, nothing lost, still active), verdict level (high
+  before low), protocol completeness (3 days × morning/evening × 3, not any 18),
+  alert banner at ≥ 180/110, strict entry (integers, pulse 30-220, SYS ≤ DIA
+  confirmed). Single-engine. Run it after touching `hta.html`.
 - `import-guard.py` — the entry guard of `common.js`: an import file or a
   shared sync blob whose raw-interpolated fields (`id`, `color`, `bg`, `date`,
   `startDate`, `km`) could break out of their JS string or HTML attribute is
