@@ -3,8 +3,8 @@
 
 Cas 0 : un cycle en cours saisi par l'ANCIENNE version (format inchangé) se
 relit tel quel — aucune clé réécrite, rien ne disparaît, le cycle reste actif.
-Cas 1-4 rouges avant fix/hta-verdict-saisie, 5-7 avant fix/hta-pertes-serie
-(panel UX du 2026-12-10).
+Cas 1-4 rouges avant fix/hta-verdict-saisie, 5-7 avant fix/hta-pertes-serie,
+8 avant feat/hta-p3-confort (panel UX du 2026-12-10).
 Données fictives. Single-engine comme km-cases.py.
 Usage: python3 tests/hta-cases.py [repo_dir]
 """
@@ -29,6 +29,22 @@ def check(name, cond, got):
         fails.append(name)
 
 
+def lum(rgb):
+    def c(v):
+        v /= 255
+        return v / 12.92 if v <= 0.03928 else ((v + 0.055) / 1.055) ** 2.4
+    r, g, b_ = rgb
+    return 0.2126 * c(r) + 0.7152 * c(g) + 0.0722 * c(b_)
+
+
+def ratio(a, b_):
+    la, lb = sorted((lum(a), lum(b_)), reverse=True)
+    return (la + 0.05) / (lb + 0.05)
+
+
+RGB = "s => s.match(/\\d+(\\.\\d+)?/g).slice(0, 3).map(Number)"
+
+
 def ts(day, hh, mm=0):
     """Horodatage ms, `day` = jour de décembre 2026, heure de Paris."""
     return int(datetime(2026, 12, day, hh, mm, tzinfo=PARIS).timestamp() * 1000)
@@ -49,7 +65,8 @@ class App:
         self.ctx = browser.new_context(timezone_id="Europe/Paris", locale="fr-FR")
         self.pg = self.ctx.new_page()
         # clock=True : horloge pilotée (fast_forward) pour la série guidée.
-        self.pg.add_init_script("window.__vib = []; navigator.vibrate = p => (window.__vib.push(p), true);")
+        self.pg.add_init_script("window.__vib = []; navigator.vibrate = p => (window.__vib.push(p), true);"
+                                "window.__share = []; navigator.share = d => (window.__share.push(d), Promise.resolve());")
         if clock:
             self.pg.clock.install(time=now)
         else:
@@ -222,6 +239,70 @@ with sync_playwright() as p:
     check("7a période = dernière mesure, pas la date de clôture", per and last in per[0] and end not in per[0], per)
     check("7b moyennes matin et soir", "  matin : " in rep and "  soir : " in rep, rep)
     check("7c repos noté et rappel HAS", "après 1 min de repos" in rep and "la HAS recommande 5 min" in rep, rep)
+    a.ctx.close()
+
+    # 8. Confort (P3) : saisie au pouce, cibles, contraste, lisibilité, guidage.
+    a = App(b, cyc, clock=True)
+    a.pg.click("text=Série guidée")
+    a.pg.clock.fast_forward("01:05")
+    check("8a phase mesure : focus sur SYS", a.pg.evaluate("document.activeElement && document.activeElement.id") == "inSys",
+          a.pg.evaluate("document.activeElement && document.activeElement.id"))
+    a.pg.keyboard.type("128")
+    f1 = a.pg.evaluate("document.activeElement.id")
+    a.pg.keyboard.type("82")
+    f2 = a.pg.evaluate("document.activeElement.id")
+    check("8b auto-avance SYS → DIA → Pouls", (f1, f2) == ("inDia", "inPulse"), (f1, f2))
+    hints = a.pg.evaluate("['inSys','inDia','inPulse'].map(i => document.getElementById(i).getAttribute('enterkeyhint'))")
+    check("8c enterkeyhint next/next/done", hints == ["next", "next", "done"], hints)
+    a.pg.keyboard.press("Enter")
+    s8 = json.loads(a.stored() or "[]")
+    check("8d Entrée valide (pouls vide) ⇒ 128/82 enregistré", len(s8) == 1 and s8[0]["sys"] == 128 and s8[0]["dia"] == 82, s8)
+    for _ in range(2):
+        a.pg.clock.fast_forward("01:05")
+        a.pg.keyboard.type("125"); a.pg.keyboard.type("80"); a.pg.keyboard.press("Enter")
+    app = a.pg.inner_text("#app")
+    check("8e 3ᵉ mesure : message « Série terminée » affiché", "Série terminée" in app and len(json.loads(a.stored())) == 3,
+          (app[:160], a.stored()))
+    a.ctx.close()
+
+    a = App(b, store)
+    app = a.pg.inner_text("#app")
+    check("8f barre de progression retirée (doublon des points)", a.pg.locator(".progress-bar").count() == 0, "présente")
+    check("8g durées repliées dans un <details>", a.pg.locator("details .dur-btn").count() == 7
+          and not a.pg.locator(".dur-btn").first.is_visible(), a.pg.locator("details .dur-btn").count())
+    check("8h prochaine série dite en clair (10:00, matin 2/3)", "Prochaine série : ce matin (2/3 faites)" in app, app[:300])
+    if a.pg.locator(".dur-details > summary").count():
+        a.pg.click(".dur-details > summary")
+    a.pg.click("text=Saisie manuelle d'une mesure")
+    a.pg.click("text=Détail des 8 mesures")
+    small = a.pg.evaluate("""() => [...document.querySelectorAll('.mf-btn, .dur-btn, .hist-actions .btn-ghost, #inSys')]
+        .filter(e => e.offsetParent).map(e => [e.className || e.id, e.getBoundingClientRect().height])
+        .filter(([, h]) => h < 44)""")
+    check("8i cibles tactiles ≥ 44 px", small == [], small)
+    lab = a.pg.evaluate("parseFloat(getComputedStyle(document.querySelector('.mf-field label')).fontSize)")
+    check("8j libellés de saisie ≥ 13 px", lab >= 13, lab)
+    on = a.pg.evaluate(f"(() => {{ const e = document.querySelector('.dur-btn.on'), r = {RGB}; return [r(getComputedStyle(e).color), r(getComputedStyle(e).backgroundColor)]; }})()")
+    check("8k bouton de durée actif : contraste ≥ 4,5:1", ratio(*on) >= 4.5, round(ratio(*on), 2))
+    row = a.pg.locator(".hist-measures .hist-item, details .hist-item").first.inner_text()
+    check("8l ligne de mesure : niveau écrit à côté du point", "Tension normale" in row or "Normale haute" in row, row)
+    a.ctx.close()
+
+    a = App(b, cyc, clock=True)
+    a.pg.click("text=Série guidée")
+    tc = a.pg.evaluate(f"(() => {{ const r = {RGB}; return [r(getComputedStyle(document.getElementById('guidedTimer')).color), r(getComputedStyle(document.querySelector('.guided')).backgroundColor)]; }})()")
+    check("8m minuteur : contraste ≥ 4,5:1 (thème clair)", ratio(*tc) >= 4.5, round(ratio(*tc), 2))
+    a.ctx.close()
+
+    full_ok = slot3(7, 7, "c2") + slot3(7, 19, "c2") + slot3(8, 7, "c2") + slot3(8, 19, "c2") + slot3(9, 7, "c2") + slot3(9, 19, "c2")
+    a = App(b, {"pock-hta-measures": full_ok, "pock-hta-campaigns": [{"id": "c2", "startedAt": ts(7, 7), "endedAt": None}]})
+    app = a.pg.inner_text("#app")
+    check("8n cycle 18/18 : pas de « Prochaine série »", "Prochaine série" not in app, app[:300])
+    if a.pg.locator("text=Terminer et partager le rapport").count():
+        a.pg.click("text=Terminer et partager le rapport")
+    camp = json.loads(a.stored("pock-hta-campaigns"))
+    sh = a.pg.evaluate("window.__share")
+    check("8o « Terminer et partager le rapport » : cycle clos + partage ouvert",
+          camp[0]["endedAt"] and len(sh) == 1 and "Moyenne" in sh[0]["text"], (camp, sh))
     a.ctx.close()
 
     b.close()
