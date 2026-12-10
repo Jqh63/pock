@@ -226,7 +226,7 @@ const PER_SLOT = 3;      // 3 mesures par demi-journée
 const DAYS = 3;          // sur 3 jours
 const TOTAL = DAYS * 2 * PER_SLOT;  // 18
 
-function load(key) { try { return JSON.parse(localStorage.getItem(key) || "[]"); } catch { return []; } }
+function load(key) { return pockLoadList(key); }
 function save(key, v) { localStorage.setItem(key, JSON.stringify(v)); }
 
 let measures = load(MEASURES_KEY);    // {id, ts, sys, dia, pulse, campaignId|null}

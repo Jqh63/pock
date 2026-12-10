@@ -27,24 +27,42 @@ const POCK_NUM_FIELDS = { km: 1, kmPerYear: 1, durationMonths: 1, excessCostPerK
                           sys: 1, dia: 1, pulse: 1, ts: 1 };
 const POCK_NUM_RE = /^-?\d+(\.\d+)?$/;
 
+// Profondeur max d'une valeur stockée : les apps n'imbriquent pas au-delà de
+// 4 niveaux. Au-delà = refus (scan sécurité 2026-12-10, F2 : une valeur
+// imbriquée ~100k fois épuisait la pile de walk() et bloquait toute la sync).
+const POCK_MAX_DEPTH = 32;
+
 // Chemin du premier champ dangereux d'une valeur localStorage, ou null si sûre.
 function pockUnsafeField(str) {
   let v;
   try { v = JSON.parse(str); } catch (_) { return null; } // scalaire brut : jamais interpolé
-  const walk = (o, path) => {
+  const walk = (o, path, depth) => {
     if (!o || typeof o !== 'object') return null;
+    if (depth > POCK_MAX_DEPTH) return path + ' (imbrication > ' + POCK_MAX_DEPTH + ')';
     for (const k of Object.keys(o)) {
       const x = o[k], at = path + (Array.isArray(o) ? '[' + k + ']' : '.' + k);
       if (x != null && POCK_SAFE_FIELDS[k] && typeof x !== 'number'
           && !(typeof x === 'string' && POCK_SAFE_RE.test(x))) return at;
       if (x != null && POCK_NUM_FIELDS[k] && !(typeof x === 'number' && isFinite(x))
           && !(typeof x === 'string' && (x === '' || POCK_NUM_RE.test(x)))) return at;
-      const r = walk(x, at);
+      const r = walk(x, at, depth + 1);
       if (r) return r;
     }
     return null;
   };
-  return walk(v, '');
+  return walk(v, '', 0);
+}
+
+// Liste stockée par une app : un tableau d'objets, sinon `fallback`. Une valeur
+// mal formée (sync, import, ancienne version) ne doit pas empêcher la page de
+// s'afficher (scan sécurité 2026-12-10, F1) ; les entrées non-objets sont
+// écartées, le reste est gardé.
+function pockLoadList(key, fallback) {
+  const def = fallback === undefined ? [] : fallback;
+  let v;
+  try { v = JSON.parse(localStorage.getItem(key)); } catch (_) { return def; }
+  if (!Array.isArray(v)) return def;
+  return v.filter(x => x && typeof x === 'object' && !Array.isArray(x));
 }
 
 // Unique id: timestamp base36 + random suffix (no collision even in same ms)
@@ -589,7 +607,9 @@ async function pockSyncPullAll() {
   pockSyncLastPull = Date.now();
   let changed = false;
   for (const app in POCK_SYNC_APPS) {
-    if (await pockSyncRun(app)) changed = true;
+    // Une app en erreur ne bloque pas le pull des suivantes (scan 2026-12-10, F2).
+    try { if (await pockSyncRun(app)) changed = true; }
+    catch (e) { console.warn('pock sync: ' + app + ' en erreur', e); }
   }
   if (changed) pockSyncReload();
 }
