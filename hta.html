@@ -77,6 +77,11 @@
   .verdict-label { font-size: 13px; font-weight: 700; margin-top: 2px; color: var(--c); }
   .verdict-sub { font-size: 11px; color: var(--text3); margin-top: 4px; }
 
+  .incomplete { color: #b45309; font-weight: 700; }
+  .bp-alert { background: #fef2f2; border: 1.5px solid #d52222; color: #7f1d1d; border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; font-size: 13px; line-height: 1.45; }
+  .bp-alert b { display: inline; }
+  .bp-alert > b:first-child { display: block; margin-bottom: 4px; font-size: 14px; }
+
   /* Légende de l'échelle */
   .scale { display: flex; flex-wrap: wrap; gap: 6px; }
   .scale-item { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text2); background: var(--bg); border: 1px solid var(--bd); border-radius: 8px; padding: 4px 9px; }
@@ -168,6 +173,8 @@
     .lv5 { --c:#f87171; --bg:#2a1416; --bd:#5e2730; }
     .btn-ghost:hover { color: #f87171; }
     .dur-btn.on { background: #133b37; }
+    .incomplete { color: #e08a3c; }
+    .bp-alert { background: #2a1416; border-color: #f87171; color: #fecaca; }
   }
 </style>
 </head>
@@ -197,11 +204,17 @@ const BP_LEVELS = [
   { lv: 5, label: "HTA forte" },            // ≥180/110
 ];
 function bpLevel(sys, dia) {
-  if (sys < 90 || dia < 60) return 0;                                  // hypotension
+  // Niveau haut d'abord : 150/55 est élevée, pas « faible ». L'hypotension
+  // (lv0) ne s'affiche que si aucun axe n'atteint la normale haute.
   const s = sys < 130 ? 1 : sys < TH_SYS ? 2 : sys < 160 ? 3 : sys < 180 ? 4 : 5;
   const d = dia < 80  ? 1 : dia < TH_DIA ? 2 : dia < 100 ? 3 : dia < 110 ? 4 : 5;
-  return Math.max(s, d);
+  const hi = Math.max(s, d);
+  if (hi >= 2) return hi;
+  return (sys < 90 || dia < 60) ? 0 : 1;
 }
+// Seuil d'alerte (ESH/HAS) : une seule valeur ≥ 180 ou ≥ 110 suffit.
+const ALERT_SYS = 180, ALERT_DIA = 110;
+function isAlert(m) { return m.sys >= ALERT_SYS || m.dia >= ALERT_DIA; }
 function bpInfo(sys, dia) { return BP_LEVELS[bpLevel(sys, dia)]; }
 const PER_SLOT = 3;      // 3 mesures par demi-journée
 const DAYS = 3;          // sur 3 jours
@@ -226,23 +239,61 @@ function fmtTime(ts) { return new Date(ts).toLocaleTimeString("fr-FR", { hour: "
 function campMeasures(cid) { return measures.filter(m => m.campaignId === cid).sort((a,b) => a.ts - b.ts); }
 function mean(arr) { return arr.length ? Math.round(arr.reduce((s,x) => s+x, 0) / arr.length) : 0; }
 
+// Couverture du protocole : 3 jours × matin/soir × 3 mesures. 18 mesures le
+// même jour ne font pas un cycle complet — on compte les créneaux remplis
+// (au plus 3 par demi-journée, sur les 3 premiers jours, comme la grille).
+function campCoverage(ms) {
+  const days = [...new Set(ms.map(m => dayKey(m.ts)))].slice(0, DAYS);
+  let filled = 0; const missing = [];
+  for (let i = 0; i < DAYS; i++) {
+    const dk = days[i];
+    [["morning", "matin"], ["evening", "soir"]].forEach(([slot, lbl]) => {
+      const n = dk ? ms.filter(m => dayKey(m.ts) === dk && slotOf(m.ts) === slot).length : 0;
+      filled += Math.min(n, PER_SLOT);
+      if (n < PER_SLOT) missing.push(`J${i+1} ${lbl} ${n}/${PER_SLOT}`);
+    });
+  }
+  return { filled, missing };
+}
+
 // Moyenne + verdict d'une campagne sur ses mesures.
 function campStats(cid) {
   const ms = campMeasures(cid);
   if (!ms.length) return null;
   const sys = mean(ms.map(m => m.sys)), dia = mean(ms.map(m => m.dia)), pulse = mean(ms.map(m => m.pulse).filter(Boolean));
-  return { sys, dia, pulse, lvl: bpLevel(sys, dia), count: ms.length, complete: ms.length >= TOTAL };
+  const cov = campCoverage(ms);
+  return { sys, dia, pulse, lvl: bpLevel(sys, dia), count: ms.length,
+           filled: cov.filled, missing: cov.missing, complete: cov.filled >= TOTAL };
+}
+function missingText(st) {
+  const m = st.missing;
+  return m.length <= 3 ? m.join(", ") : m.slice(0, 3).join(", ") + ` et ${m.length - 3} autre(s)`;
+}
+function incompleteBadge(st) {
+  return st.complete ? "" : ` · <span class="incomplete">incomplet ${st.filled}/${TOTAL}</span>`;
 }
 
 // --- Actions ---------------------------------------------------------------
-function addMeasure(campaignId) {
-  const sys = parseInt(document.getElementById("inSys").value, 10);
-  const dia = parseInt(document.getElementById("inDia").value, 10);
-  const pulse = parseInt(document.getElementById("inPulse").value, 10) || null;
+// Lecture stricte d'une saisie : entiers seulement (« 12.5 » ou « 120a » sont
+// refusés, plus tronqués), bornes physiologiques, SYS ≤ DIA ⇒ confirmation.
+// Renvoie {sys, dia, pulse} ou null (rien à enregistrer).
+function readBp(idSys, idDia, idPulse) {
+  const raw = id => document.getElementById(id).value.trim();
+  const int = v => /^\d+$/.test(v) ? parseInt(v, 10) : NaN;
+  const sys = int(raw(idSys)), dia = int(raw(idDia)), p = raw(idPulse);
+  const pulse = p === "" ? null : int(p);
   if (!(sys >= 50 && sys <= 300) || !(dia >= 30 && dia <= 200)) {
-    alert("Valeurs invalides — vérifie SYS (50-300) et DIA (30-200)."); return;
+    alert("Valeurs invalides — SYS (50-300) et DIA (30-200), en nombres entiers."); return null;
   }
-  measures.push({ id: uid(), ts: Date.now(), sys, dia, pulse, campaignId: campaignId || null });
+  if (pulse !== null && !(pulse >= 30 && pulse <= 220)) {
+    alert("Pouls invalide — nombre entier entre 30 et 220, ou laisse le champ vide."); return null;
+  }
+  if (sys <= dia && !confirm(`${sys} sur ${dia} ? La systolique (SYS) est d'habitude plus haute que la diastolique (DIA). Enregistrer quand même ?`)) return null;
+  return { sys, dia, pulse };
+}
+function addMeasure(campaignId) {
+  const v = readBp("inSys", "inDia", "inPulse"); if (!v) return;
+  measures.push({ id: uid(), ts: Date.now(), sys: v.sys, dia: v.dia, pulse: v.pulse, campaignId: campaignId || null });
   saveMeasures();
   render();
 }
@@ -252,8 +303,8 @@ function startCampaign() {
   render();
 }
 function endCampaign(cid) {
-  const ms = campMeasures(cid);
-  if (ms.length < TOTAL && !confirm(`Cycle incomplet (${ms.length}/${TOTAL} mesures). Le terminer quand même ? La moyenne sera calculée sur les mesures saisies.`)) return;
+  const st = campStats(cid);
+  if (st && !st.complete && !confirm(`Cycle incomplet (${st.filled}/${TOTAL} mesures du protocole ; manque : ${missingText(st)}). Le terminer quand même ? La moyenne sera calculée sur les mesures saisies.`)) return;
   const c = campaigns.find(c => c.id === cid); if (c) { c.endedAt = Date.now(); saveCampaigns(); }
   render();
 }
@@ -275,14 +326,9 @@ function startEditMeasure(id) {
 }
 function cancelEditMeasure() { editMeasureId = null; render(); }
 function saveEditMeasure(id) {
-  const sys = parseInt(document.getElementById("emSys").value, 10);
-  const dia = parseInt(document.getElementById("emDia").value, 10);
-  const pulse = parseInt(document.getElementById("emPulse").value, 10) || null;
-  if (!(sys >= 50 && sys <= 300) || !(dia >= 30 && dia <= 200)) {
-    alert("Valeurs invalides — vérifie SYS (50-300) et DIA (30-200)."); return;
-  }
+  const v = readBp("emSys", "emDia", "emPulse"); if (!v) return;
   const m = measures.find(x => x.id === id);
-  if (m) { m.sys = sys; m.dia = dia; m.pulse = pulse; saveMeasures(); }
+  if (m) { m.sys = v.sys; m.dia = v.dia; m.pulse = v.pulse; saveMeasures(); }
   editMeasureId = null; render();
 }
 
@@ -297,7 +343,8 @@ function buildReport(cid) {
   L.push("");
   L.push("Moyenne : " + st.sys + "/" + st.dia + " mmHg" + (st.pulse ? " · " + st.pulse + " bpm" : "")
     + " — " + BP_LEVELS[st.lvl].label);
-  L.push("Calculée sur " + st.count + "/" + TOTAL + " mesures · seuil HAS automesure " + TH_SYS + "/" + TH_DIA + " mmHg");
+  L.push("Calculée sur " + st.count + " mesures · seuil HAS automesure " + TH_SYS + "/" + TH_DIA + " mmHg");
+  if (!st.complete) L.push("Cycle incomplet : " + st.filled + "/" + TOTAL + " mesures du protocole — manque " + st.missing.join(", "));
   L.push("");
   L.push("Détail des mesures :");
   let curDay = "";
@@ -377,13 +424,8 @@ function cancelGuided() {
 }
 function submitGuided() {
   if (!guided) return;
-  const sys = parseInt(document.getElementById("inSys").value, 10);
-  const dia = parseInt(document.getElementById("inDia").value, 10);
-  const pulse = parseInt(document.getElementById("inPulse").value, 10) || null;
-  if (!(sys >= 50 && sys <= 300) || !(dia >= 30 && dia <= 200)) {
-    alert("Valeurs invalides — vérifie SYS (50-300) et DIA (30-200)."); return;
-  }
-  measures.push({ id: uid(), ts: Date.now(), sys, dia, pulse, campaignId: guided.cid });
+  const v = readBp("inSys", "inDia", "inPulse"); if (!v) return;
+  measures.push({ id: uid(), ts: Date.now(), sys: v.sys, dia: v.dia, pulse: v.pulse, campaignId: guided.cid });
   saveMeasures();
   if (guided.idx < PER_SLOT - 1) { guided.idx++; guided.phase = "gap"; guided.secsLeft = gapSec(); startTick(); }
   else { stopTick(); releaseWake(); guided = null; }   // série de 3 terminée
@@ -463,7 +505,7 @@ function dayGridHtml(cid) {
 
 function verdictHtml(st, complete) {
   const info = BP_LEVELS[st.lvl];
-  const sub = complete ? `Moyenne sur ${st.count} mesures · seuil automesure HAS` : `Cycle incomplet — moyenne provisoire sur ${st.count}/${TOTAL} mesures`;
+  const sub = complete ? `Moyenne sur ${st.count} mesures · seuil automesure HAS` : `Cycle incomplet (${st.filled}/${TOTAL}) — moyenne provisoire · manque : ${missingText(st)}`;
   return `<div class="verdict lv${st.lvl}">
       <div class="verdict-val">${st.sys}/${st.dia} <span class="unit">mmHg</span>${st.pulse ? ` · ${st.pulse} <span class="unit">bpm</span>` : ""}</div>
       <div class="verdict-label">${complete ? info.label : "Provisoire · " + info.label}</div>
@@ -492,7 +534,7 @@ function statusHeroHtml() {
     return `<div class="card hero-card">
       <div class="card-title">Dernier cycle</div>
       <div class="hero-bp">${st.sys}/${st.dia}<span class="hist-unit"> mmHg${st.pulse ? " · " + st.pulse + " bpm" : ""}</span></div>
-      <div class="hist-sub">Moyenne sur ${st.count} mesures · ${fmtDate(lastCycle.startedAt)}</div>
+      <div class="hist-sub">Moyenne sur ${st.count} mesures · ${fmtDate(lastCycle.startedAt)}${incompleteBadge(st)}</div>
       <div class="lvl-tag lv${st.lvl}"><span class="lvl-dot"></span>${BP_LEVELS[st.lvl].label}</div>
     </div>`;
   }
@@ -504,6 +546,19 @@ function statusHeroHtml() {
       <div class="hero-bp">${esc(m.sys)}/${esc(m.dia)}<span class="hist-unit"> mmHg${m.pulse ? " · " + esc(m.pulse) + " bpm" : ""}</span></div>
       <div class="hist-sub">${fmtDate(m.ts)} · ${fmtTime(m.ts)}</div>
       <div class="lvl-tag lv${lv}"><span class="lvl-dot"></span>${BP_LEVELS[lv].label}</div>
+    </div>`;
+}
+
+// Bandeau d'alerte : une mesure ≥ 180/110 dans les dernières 24 h (une seule
+// valeur suffit, la moyenne d'un cycle la diluerait).
+function alertBannerHtml() {
+  const since = Date.now() - 24 * 3600e3;
+  const hit = measures.filter(m => m.ts >= since && isAlert(m)).sort((a,b) => b.ts - a.ts)[0];
+  if (!hit) return "";
+  return `<div class="bp-alert" role="alert">
+      <b>⚠ Tension très élevée : ${esc(hit.sys)}/${esc(hit.dia)} mmHg (${fmtTime(hit.ts)})</b>
+      Refais une mesure au calme dans quelques minutes. Si elle reste ≥ ${ALERT_SYS}/${ALERT_DIA}, <b>contacte un médecin aujourd'hui</b>.
+      Douleur dans la poitrine, essoufflement, mal de tête violent, trouble de la vue ou de la parole, faiblesse d'un côté : <b>appelle le 15</b>.
     </div>`;
 }
 
@@ -642,6 +697,7 @@ function render() {
   let html = `<a class="pock-back" href="index.html">← Pock</a>
     <div class="top"><h1>Tension</h1></div>
     <p class="tagline">Automesure · cycle « règle des 3 » matin/soir sur 3 jours</p>`;
+  html += alertBannerHtml();
 
   // --- Zone d'action (haut) ---
   if (guided) {
@@ -654,7 +710,7 @@ function render() {
     const st = campStats(ac.id), n = st ? st.count : 0;
     html += `<div class="card">
       <div class="card-title">Cycle en cours</div>
-      <div class="camp-meta">Démarré le ${fmtDate(ac.startedAt)} · ${n}/${TOTAL} mesures</div>
+      <div class="camp-meta">Démarré le ${fmtDate(ac.startedAt)} · ${st ? st.filled : 0}/${TOTAL} mesures</div>
       <div class="progress-bar"><span style="width:${Math.round(n/TOTAL*100)}%"></span></div>
       ${dayGridHtml(ac.id)}
       <div style="margin-top:14px">${durationControlHtml()}</div>
@@ -696,7 +752,7 @@ function render() {
         <div class="hist-item">
           <div class="hist-info">
             <div class="hist-main">${st.sys}/${st.dia}<span class="hist-unit"> mmHg${st.pulse ? " · "+st.pulse+" bpm" : ""}</span></div>
-            <div class="hist-sub">${fmtDate(c.startedAt)} · ${st.count}/${TOTAL} mesures</div>
+            <div class="hist-sub">${fmtDate(c.startedAt)} · ${st.count} mesures${incompleteBadge(st)}</div>
             <div class="lvl-tag lv${st.lvl}"><span class="lvl-dot"></span>${BP_LEVELS[st.lvl].label}</div></div>
           <div class="hist-actions">
             <button class="btn-ghost" onclick="shareReport('${c.id}')" aria-label="Rapport médecin">📋</button>
