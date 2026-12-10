@@ -131,7 +131,7 @@ const STATUSES = {
 };
 const STORAGE_KEY = "pock-biblio-books";
 
-let books = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+let books = pockLoadList(STORAGE_KEY);
 let search = "";
 let filterStatus = "all";
 let sortBy = "date";

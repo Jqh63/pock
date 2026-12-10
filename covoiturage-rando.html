@@ -110,7 +110,7 @@ const RATE = 0.30;
 const TIERS = [{min:0,max:10,amount:1},{min:11,max:20,amount:2},{min:21,max:40,amount:3},{min:41,max:60,amount:4},{min:61,max:80,amount:5},{min:81,max:100,amount:6},{min:101,max:130,amount:7}];
 const HISTORY_KEY = "pock-covoit-history";
 
-let history = JSON.parse(localStorage.getItem(HISTORY_KEY) || "[]");
+let history = pockLoadList(HISTORY_KEY);
 let result = null;
 let showTiers = false;
 let formKm = "", formPart = "", formDriv = "";

@@ -200,7 +200,7 @@ const DEFAULT_VEHICLES = [
   { id: "vehicule-2", name: "Véhicule 2", color: "#00796b", startDate: "2024-06-01", durationMonths: 37, kmPerYear: 10000, excessCostPerKm: 0.12 },
 ];
 
-let vehicles = JSON.parse(localStorage.getItem(VEHICLES_KEY) || "null");
+let vehicles = pockLoadList(VEHICLES_KEY, null);
 // Exemples en mémoire seulement : les persister ici marquerait 'km' modifié
 // (hook sync) pendant le pull en vol → localAt > remoteAt → les exemples
 // écraseraient le blob serveur. Ils sont sauvegardés à la 1re modification.
@@ -239,7 +239,7 @@ function vehicleMeta(v) {
 function getEntries(v) {
   if (!v) return [];
   const key = "pock-km-" + v.id;
-  if (!entriesCache[v.id]) entriesCache[v.id] = JSON.parse(localStorage.getItem(key) || "[]");
+  if (!entriesCache[v.id]) entriesCache[v.id] = pockLoadList(key);
   return entriesCache[v.id];
 }
 function setEntries(v, data) {
