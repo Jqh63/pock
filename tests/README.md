@@ -31,6 +31,13 @@ not block. `.github/workflows/tests.yml` runs `sync/tests` and the pre-push benc
   `startDate`, `km`) could break out of their JS string or HTML attribute is
   refused **before any write**; real app formats must still pass. Single-engine,
   like `km-anchor.py`. Run it after touching `common.js` import/sync code.
+- `sync-guard-shape.py` — shape and depth guard of stored data (security scan
+  2026-12-10): a value nested 100k deep is refused without an exception, a sync
+  pull goes on after one app fails, and every app page still renders when its
+  stored list is `x`, `"abc"`, `{"length":1}` or `[null]`; positive controls:
+  realistic nesting passes, a sound blob is applied, legit data is shown.
+  Single-engine. Run it after touching `pockUnsafeField`, `pockLoadList` or the
+  pull loop of `common.js`.
 - `sync-conflict.py` — two devices sharing the `km` blob of the real
   `sync/app.py` (in-process): concurrent entries, a delete on a stale device
   and a first sync with existing local data must all end merged, nothing
