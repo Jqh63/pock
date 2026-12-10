@@ -18,6 +18,7 @@
   :root {
     --accent: #14b8a6;   /* turquoise apaisant — distinct des couleurs d'état */
   --on-accent: #0c0e14; /* blanc sur turquoise = 2.5:1 (clair), 1.9:1 (sombre) */
+    --accent-ink: #0f766e; /* turquoise en TEXTE sur fond clair : 5,5:1 (#14b8a6 = 2,5:1) */
   }
   /* Échelle de classification (var --c texte, --bg fond, --bd bordure) —
      chaque niveau porte ses 3 couleurs via une classe .lvN. */
@@ -38,9 +39,9 @@
   /* Saisie */
   .measure-form { display: flex; gap: 8px; align-items: flex-end; }
   .mf-field { flex: 1; min-width: 0; }
-  .mf-field label { display: block; font-size: 10px; font-weight: 600; color: var(--text3); margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.04em; }
-  .mf-field input { width: 100%; padding: 10px 8px; border: 1px solid var(--border); border-radius: 8px; font-size: 16px; font-family: var(--font-mono); text-align: center; background: var(--bg); color: var(--text); }
-  .mf-btn { flex-shrink: 0; padding: 10px 16px; background: var(--accent); color: var(--on-accent); border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: var(--font-sans); white-space: nowrap; }
+  .mf-field label { display: block; font-size: 13px; font-weight: 600; color: var(--text3); margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.04em; }
+  .mf-field input { width: 100%; padding: 10px 8px; border: 1px solid var(--border); border-radius: 8px; font-size: 16px; font-family: var(--font-mono); text-align: center; background: var(--bg); color: var(--text); min-height: 44px; }
+  .mf-btn { flex-shrink: 0; min-height: 44px; padding: 10px 16px; background: var(--accent); color: var(--on-accent); border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: var(--font-sans); white-space: nowrap; }
   .mf-btn:hover { opacity: .88; }
   .mf-hint { font-size: 11px; color: var(--text3); margin-top: 8px; }
 
@@ -50,7 +51,7 @@
   .btn-accent { background: var(--accent); color: var(--on-accent); }
   .btn-full { width: 100%; }
   .btn-outline { background: none; border: 1.5px solid var(--border); color: var(--text2); }
-  .btn-ghost { background: none; border: none; color: var(--text3); font-size: 13px; cursor: pointer; padding: 6px 4px; font-family: var(--font-sans); }
+  .btn-ghost { background: none; border: none; color: var(--text3); font-size: 13px; cursor: pointer; padding: 6px 4px; font-family: var(--font-sans); min-height: 44px; min-width: 44px; }
   .btn-ghost:hover { color: #dc2626; }
 
   /* Campagne */
@@ -67,8 +68,9 @@
   .dots { display: flex; gap: 4px; }
   .dot { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--border); }
   .dot.on { background: var(--accent); border-color: var(--accent); }
-  .progress-bar { height: 6px; background: var(--bg); border-radius: 3px; overflow: hidden; margin: 4px 0 14px; }
-  .progress-bar > span { display: block; height: 100%; background: var(--accent); transition: width .3s; }
+  .next-series { font-size: 13px; color: var(--text2); margin: 12px 0 4px; }
+  .series-done { background: var(--surface); border: 1.5px solid var(--accent); border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; font-size: 13px; color: var(--text2); }
+  .series-done b { color: var(--accent-ink); }
 
   /* Verdict — coloré par niveau de classification (.lvN) */
   .verdict { border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; background: var(--bg); border: 1px solid var(--bd); }
@@ -93,15 +95,16 @@
   /* Série guidée */
   .guided { text-align: center; padding: 6px 0; }
   .guided-phase { font-size: 12px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
-  .guided-timer { font-size: 56px; font-weight: 800; font-family: var(--font-mono); color: var(--accent); letter-spacing: -0.02em; line-height: 1; }
+  .guided-timer { font-size: 56px; font-weight: 800; font-family: var(--font-mono); color: var(--accent-ink); letter-spacing: -0.02em; line-height: 1; }
   .guided-hint { font-size: 13px; color: var(--text2); margin: 12px auto 18px; max-width: 320px; line-height: 1.45; }
   .guided-actions { display: flex; gap: 8px; }
   .btn-wake { display: inline-flex; align-items: center; gap: 6px; }
   .wake-badge { font-size: 11px; color: var(--text3); margin-top: 10px; }
   .dur-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-bottom: 6px; }
-  .dur-label { font-size: 11px; color: var(--text3); width: 64px; flex-shrink: 0; }
-  .dur-btn { font-size: 12px; padding: 5px 10px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text2); cursor: pointer; font-family: var(--font-sans); }
-  .dur-btn.on { border-color: var(--accent); background: #e6faf7; color: var(--accent); font-weight: 700; }
+  .dur-label { font-size: 13px; color: var(--text3); width: 64px; flex-shrink: 0; }
+  .dur-btn { font-size: 13px; min-height: 44px; padding: 5px 12px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); color: var(--text2); cursor: pointer; font-family: var(--font-sans); }
+  .dur-btn.on { border-color: var(--accent); background: #e6faf7; color: var(--accent-ink); font-weight: 700; }
+  .dur-details > summary { font-size: 13px; color: var(--text2); cursor: pointer; padding: 10px 0; }
 
   /* Historique */
   .hist-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid var(--border); gap: 10px; }
@@ -119,6 +122,7 @@
   .btn-ghost.ok:hover { color: var(--accent); }
   /* Pastille de niveau compacte (lignes de détail) au lieu du pill long */
   .lvl-dot { width: 11px; height: 11px; border-radius: 50%; background: var(--c); flex-shrink: 0; }
+  .lvl-inline { display: flex; align-items: center; gap: 4px; color: var(--c); font-weight: 700; margin-top: 2px; }
   /* Cycles terminés : bloc résumé + détail repliable */
   .hist-block { border-top: 1px solid var(--border); padding-top: 4px; }
   .hist-block:first-of-type { border-top: none; }
@@ -133,7 +137,7 @@
   /* Édition inline d'une mesure */
   .hist-item.editing { gap: 8px; }
   .edit-bp-row { display: flex; align-items: center; gap: 4px; min-width: 0; flex: 1; }
-  .edit-bp { width: 56px; padding: 5px 6px; border: 1px solid var(--border); border-radius: 6px; font-size: 16px; font-family: var(--font-mono); text-align: center; background: var(--bg); color: var(--text); }
+  .edit-bp { width: 56px; min-height: 44px; padding: 5px 6px; border: 1px solid var(--border); border-radius: 6px; font-size: 16px; font-family: var(--font-mono); text-align: center; background: var(--bg); color: var(--text); }
   .edit-bp.pulse { width: 64px; }
   .edit-sep { color: var(--text3); font-family: var(--font-mono); }
   @media (max-width: 390px) {
@@ -165,7 +169,7 @@
      l'accent, les niveaux .lvN (pastels → teintes sombres + texte éclairci)
      et les rares couleurs en dur. */
   @media (prefers-color-scheme: dark) {
-    :root { --accent: #2dd4bf; }
+    :root { --accent: #2dd4bf; --accent-ink: #2dd4bf; }
     .lv0 { --c:#6ab0c2; --bg:#13242a; --bd:#2a4a52; }
     .lv1 { --c:#34d399; --bg:#0e2a1f; --bd:#1f5e44; }
     .lv2 { --c:#d4a72c; --bg:#2a2410; --bd:#5e5223; }
@@ -293,6 +297,20 @@ function readBp(idSys, idDia, idPulse) {
   if (sys <= dia && !confirm(`${sys} sur ${dia} ? La systolique (SYS) est d'habitude plus haute que la diastolique (DIA). Enregistrer quand même ?`)) return null;
   return { sys, dia, pulse };
 }
+// Saisie au pouce : SYS → DIA → Pouls avancent seuls dès que la valeur est
+// complète (un chiffre de plus dépasserait la borne : « 12 » attend, « 128 » et
+// « 95 » avancent) ; Entrée passe au champ suivant s'il est vide, sinon valide.
+function bpInput(el, nextId, max) {
+  const v = el.value.trim();
+  if (/^\d+$/.test(v) && parseInt(v, 10) * 10 > max) { const n = document.getElementById(nextId); if (n) n.focus(); }
+}
+function bpKey(ev, nextId, submit) {
+  if (ev.key !== "Enter") return;
+  ev.preventDefault();
+  const n = nextId && document.getElementById(nextId);
+  if (n && !n.value.trim()) n.focus(); else submit();
+}
+function focusSys() { const el = document.getElementById("inSys"); if (el) el.focus(); }
 function addMeasure(campaignId) {
   const v = readBp("inSys", "inDia", "inPulse"); if (!v) return;
   measures.push({ id: uid(), ts: Date.now(), sys: v.sys, dia: v.dia, pulse: v.pulse, campaignId: campaignId || null });
@@ -303,6 +321,13 @@ function startCampaign() {
   campaigns.push({ id: uid(), startedAt: Date.now(), endedAt: null });
   saveCampaigns();
   render();
+}
+// Cycle complet : terminer puis ouvrir le partage dans le même geste
+// (navigator.share exige l'activation utilisateur du clic).
+function endAndShare(cid) {
+  endCampaign(cid);
+  const c = campaigns.find(x => x.id === cid);
+  if (c && c.endedAt) shareReport(cid);
 }
 function endCampaign(cid) {
   const st = campStats(cid);
@@ -326,7 +351,7 @@ function deleteCampaign(cid) {
 let editMeasureId = null;
 function startEditMeasure(id) {
   editMeasureId = id; render();
-  const el = document.getElementById("emSys"); if (el) el.focus();
+  const el = document.getElementById("emSys"); if (el) { el.focus(); el.select(); }
 }
 function cancelEditMeasure() { editMeasureId = null; render(); }
 function saveEditMeasure(id) {
@@ -406,6 +431,8 @@ function fmtDur(sec) { return sec >= 60 && sec % 60 === 0 ? (sec / 60) + " min" 
 // ralenti ou suspendu) ne décale plus le repos.
 let guided = null;
 let guidedTimerId = null;
+let seriesDoneAt = 0;   // message « Série terminée » (10 min, non persisté)
+let durOpen = false;    // <details> des durées : reste ouvert au re-rendu
 
 async function acquireWake() {
   const g = guided;
@@ -437,6 +464,7 @@ function toMeasuring(signal) {
   guided.phase = "measuring";
   if (signal) endSignal();
   render();
+  focusSys();
   announce(`Mesure ${guided.idx + 1} sur ${PER_SLOT} : lance la mesure sur le tensiomètre.`);
 }
 
@@ -467,6 +495,7 @@ function announce(msg) { const el = document.getElementById("live"); if (el) el.
 function startGuided(cid) {
   unlockAudio();
   guided = { cid, idx: 0, wakeLock: null };
+  seriesDoneAt = 0;
   startWait("rest", restSec());
   acquireWake();
   render();
@@ -494,7 +523,7 @@ function submitGuided() {
     guided.idx++; startWait("gap", gapSec()); render();
     announce(`Mesure enregistrée. Patiente ${fmtDur(gapSec())} avant la mesure ${guided.idx + 1}.`);
   } else {
-    stopTick(); releaseWake(); guided = null; render();
+    stopTick(); releaseWake(); guided = null; seriesDoneAt = Date.now(); render();
     announce("Série terminée : 3 mesures enregistrées.");
   }
 }
@@ -509,9 +538,9 @@ document.addEventListener("visibilitychange", () => {
 // --- Rendu -----------------------------------------------------------------
 function measureFormHtml(onSubmit, hint) {
   return `<div class="measure-form">
-      <div class="mf-field"><label for="inSys">SYS</label><input id="inSys" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="—"></div>
-      <div class="mf-field"><label for="inDia">DIA</label><input id="inDia" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="—"></div>
-      <div class="mf-field"><label for="inPulse">Pouls</label><input id="inPulse" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="—" onkeydown="if(event.key==='Enter'){${onSubmit}}"></div>
+      <div class="mf-field"><label for="inSys">SYS</label><input id="inSys" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="—" enterkeyhint="next" oninput="bpInput(this,'inDia',300)" onkeydown="bpKey(event,'inDia',()=>{${onSubmit}})"></div>
+      <div class="mf-field"><label for="inDia">DIA</label><input id="inDia" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="—" enterkeyhint="next" oninput="bpInput(this,'inPulse',200)" onkeydown="bpKey(event,'inPulse',()=>{${onSubmit}})"></div>
+      <div class="mf-field"><label for="inPulse">Pouls</label><input id="inPulse" type="text" inputmode="numeric" pattern="[0-9]*" placeholder="—" enterkeyhint="done" onkeydown="bpKey(event,null,()=>{${onSubmit}})"></div>
       <button class="mf-btn" onclick="${onSubmit}">Valider</button>
     </div>
     <div class="mf-hint">${hint || ("Horodatage automatique · " + (new Date().getHours() < 12 ? "série du matin" : "série du soir") + " · au repos, assis depuis au moins 5 min (HAS)")}</div>`;
@@ -519,6 +548,10 @@ function measureFormHtml(onSubmit, hint) {
 
 function durationControlHtml() {
   const r = restSec(), g = gapSec();
+  return `<details class="dur-details" ${durOpen ? "open" : ""} ontoggle="durOpen=this.open">
+    <summary>Durées : repos ${fmtDur(r)} · intervalle ${fmtDur(g)}</summary>${durationButtonsHtml(r, g)}</details>`;
+}
+function durationButtonsHtml(r, g) {
   const opt = (kind, sec, lbl, cur) => `<button class="dur-btn ${cur === sec ? "on" : ""}" onclick="setDur('${kind}',${sec})">${lbl}</button>`;
   return `<div class="dur-row"><span class="dur-label">Repos</span>${opt("rest",300,"5 min (HAS)",r)}${opt("rest",120,"2 min",r)}${opt("rest",60,"1 min",r)}${opt("rest",30,"30 s",r)}</div>
     <div class="dur-row"><span class="dur-label">Intervalle</span>${opt("gap",60,"60 s",g)}${opt("gap",30,"30 s",g)}${opt("gap",15,"15 s",g)}</div>`;
@@ -570,6 +603,20 @@ function dayGridHtml(cid) {
       <span class="day-grid-head">Soir</span>
       ${rows}
     </div>`;
+}
+
+// Prochaine série à faire, dite en clair (créneau = matin avant 12 h, comme slotOf).
+// Rien hors des 3 jours du protocole : le verdict liste alors ce qui manque.
+function nextSeriesText(cid, st) {
+  if (st && st.complete) return "";
+  const ms = campMeasures(cid), now = Date.now(), today = dayKey(now);
+  const days = [...new Set(ms.map(m => dayKey(m.ts)))].slice(0, DAYS);
+  if (days.length >= DAYS && !days.includes(today)) return "";
+  const n = slot => ms.filter(m => dayKey(m.ts) === today && slotOf(m.ts) === slot).length;
+  const part = (k, lbl) => k ? `${lbl} (${k}/${PER_SLOT} faites)` : lbl;
+  if (slotOf(now) === "morning") return n("morning") < PER_SLOT ? part(n("morning"), "ce matin") : "ce soir";
+  if (n("evening") < PER_SLOT) return part(n("evening"), "ce soir");
+  return days.length >= DAYS && days[DAYS - 1] === today ? "" : "demain matin";
 }
 
 function verdictHtml(st, complete) {
@@ -736,10 +783,10 @@ function measureRowHtml(m, opts) {
   if (editMeasureId === m.id) {
     return `<div class="hist-item editing">
       <div class="edit-bp-row">
-        <input class="edit-bp" id="emSys" type="text" inputmode="numeric" pattern="[0-9]*" value="${esc(m.sys)}" aria-label="SYS">
+        <input class="edit-bp" id="emSys" type="text" inputmode="numeric" pattern="[0-9]*" value="${esc(m.sys)}" aria-label="SYS" enterkeyhint="next" oninput="bpInput(this,'emDia',300)" onkeydown="bpKey(event,'emDia',()=>saveEditMeasure('${m.id}'))">
         <span class="edit-sep">/</span>
-        <input class="edit-bp" id="emDia" type="text" inputmode="numeric" pattern="[0-9]*" value="${esc(m.dia)}" aria-label="DIA">
-        <input class="edit-bp pulse" id="emPulse" type="text" inputmode="numeric" pattern="[0-9]*" value="${esc(m.pulse || '')}" placeholder="bpm" aria-label="Pouls" onkeydown="if(event.key==='Enter')saveEditMeasure('${m.id}')">
+        <input class="edit-bp" id="emDia" type="text" inputmode="numeric" pattern="[0-9]*" value="${esc(m.dia)}" aria-label="DIA" enterkeyhint="next" oninput="bpInput(this,'emPulse',200)" onkeydown="bpKey(event,'emPulse',()=>saveEditMeasure('${m.id}'))">
+        <input class="edit-bp pulse" id="emPulse" type="text" inputmode="numeric" pattern="[0-9]*" value="${esc(m.pulse || '')}" placeholder="bpm" aria-label="Pouls" enterkeyhint="done" onkeydown="bpKey(event,null,()=>saveEditMeasure('${m.id}'))">
       </div>
       <div class="hist-actions">
         <button class="btn-ghost ok" onclick="saveEditMeasure('${m.id}')" aria-label="Valider">✓</button>
@@ -753,9 +800,8 @@ function measureRowHtml(m, opts) {
   return `<div class="hist-item">
     <div class="hist-info">
       <div class="hist-main">${esc(m.sys)}/${esc(m.dia)}<span class="hist-unit"> mmHg${m.pulse ? " · " + esc(m.pulse) + " bpm" : ""}</span></div>
-      <div class="hist-sub">${when}</div></div>
+      <div class="hist-sub">${when}<span class="lvl-inline lv${lv}"><span class="lvl-dot"></span>${BP_LEVELS[lv].label}</span></div></div>
     <div class="hist-actions">
-      <span class="lvl-dot lv${lv}" title="${BP_LEVELS[lv].label}"></span>
       <button class="btn-ghost" onclick="startEditMeasure('${m.id}')" aria-label="Modifier">✎</button>
       <button class="btn-ghost" onclick="deleteMeasure('${m.id}')" aria-label="Supprimer">✕</button>
     </div></div>`;
@@ -771,26 +817,31 @@ function render() {
   // --- Zone d'action (haut) ---
   if (guided) {
     html += guidedCardHtml();
-    const st = campStats(guided.cid), n = st ? st.count : 0;
-    html += `<div class="card"><div class="card-title">Progression du cycle</div>
-      <div class="progress-bar"><span style="width:${Math.round(n/TOTAL*100)}%"></span></div>
+    const st = campStats(guided.cid);
+    html += `<div class="card"><div class="card-title">Progression du cycle · ${st ? st.filled : 0}/${TOTAL}</div>
       ${dayGridHtml(guided.cid)}</div>`;
   } else if (ac) {
     const st = campStats(ac.id), n = st ? st.count : 0;
+    const next = nextSeriesText(ac.id, st);
+    const done = Date.now() - seriesDoneAt < 10 * 60e3
+      ? `<div class="series-done" role="status"><b>✓ Série terminée</b> — ${PER_SLOT} mesures enregistrées.</div>` : "";
     html += `<div class="card">
       <div class="card-title">Cycle en cours</div>
+      ${done}
       <div class="camp-meta">Démarré le ${fmtDate(ac.startedAt)} · ${st ? st.filled : 0}/${TOTAL} mesures</div>
-      <div class="progress-bar"><span style="width:${Math.round(n/TOTAL*100)}%"></span></div>
       ${dayGridHtml(ac.id)}
-      <div style="margin-top:14px">${durationControlHtml()}</div>
+      ${next ? `<p class="next-series">Prochaine série : <b>${next}</b></p>` : ""}
+      <div style="margin-top:8px">${durationControlHtml()}</div>
       <button class="btn btn-accent btn-full" style="margin-top:6px" onclick="startGuided('${ac.id}')">▶ Série guidée (3 mesures minutées)</button>
       <details style="margin-top:12px"><summary style="font-size:12px;color:var(--text3);cursor:pointer">Saisie manuelle d'une mesure</summary>
         <div style="margin-top:10px">${measureFormHtml("addMeasure('" + ac.id + "')")}</div></details>
       ${n ? `<details style="margin-top:8px"><summary style="font-size:12px;color:var(--text3);cursor:pointer">Détail des ${n} mesures (éditer / supprimer)</summary>
         <div style="margin-top:10px">${campMeasures(ac.id).slice().reverse().map(m => measureRowHtml(m, { slot: true })).join("")}</div></details>` : ""}
       ${st ? `<div style="margin-top:14px">${verdictHtml(st, st.complete)}</div>` : ""}
-      <div style="display:flex;gap:8px;margin-top:6px">
-        <button class="btn btn-outline btn-full" onclick="endCampaign('${ac.id}')">Terminer le cycle</button>
+      <div style="margin-top:6px">${st && st.complete
+        ? `<button class="btn btn-accent btn-full" onclick="endAndShare('${ac.id}')">Terminer et partager le rapport</button>
+           <button class="btn btn-outline btn-full" style="margin-top:8px" onclick="endCampaign('${ac.id}')">Terminer sans partager</button>`
+        : `<button class="btn btn-outline btn-full" onclick="endCampaign('${ac.id}')">Terminer le cycle</button>`}
       </div>
       <button class="btn-ghost" onclick="deleteCampaign('${ac.id}')">Abandonner ce cycle</button>
     </div>`;
