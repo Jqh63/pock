@@ -4,7 +4,8 @@
 Cas 0 : un cycle en cours saisi par l'ANCIENNE version (format inchangé) se
 relit tel quel — aucune clé réécrite, rien ne disparaît, le cycle reste actif.
 Cas 1-4 rouges avant fix/hta-verdict-saisie, 5-7 avant fix/hta-pertes-serie,
-8 avant feat/hta-p3-confort (panel UX du 2026-12-10).
+8 avant feat/hta-p3-confort (panel UX du 2026-12-10),
+9 avant fix/hta-cycle-demarre-le-soir (cycle soir J1 → matin J4).
 Données fictives. Single-engine comme km-cases.py.
 Usage: python3 tests/hta-cases.py [repo_dir]
 """
@@ -138,7 +139,7 @@ with sync_playwright() as p:
     a = App(b, {"pock-hta-measures": day1, "pock-hta-campaigns": [{"id": "c1", "startedAt": ts(9, 7), "endedAt": None}]})
     lab, sub = a.text(".verdict-label"), a.text(".verdict-sub")
     check("2a 18 mesures sur 2 demi-journées ⇒ provisoire", lab.startswith("Provisoire"), lab)
-    check("2b le verdict dit ce qui manque", "manque" in sub and "J1 matin 0/3" in sub, sub)
+    check("2b le verdict dit ce qui manque (démarré le soir ⇒ J2 soir)", "manque" in sub and "J2 soir 0/3" in sub, sub)
     a.ctx.close()
     part = slot3(1, 7, "c0") + slot3(1, 19, "c0") + slot3(2, 7, "c0") + slot3(2, 19, "c0")
     a = App(b, {"pock-hta-measures": part, "pock-hta-campaigns": [{"id": "c0", "startedAt": ts(1, 7), "endedAt": ts(2, 21)}]})
@@ -303,6 +304,32 @@ with sync_playwright() as p:
     sh = a.pg.evaluate("window.__share")
     check("8o « Terminer et partager le rapport » : cycle clos + partage ouvert",
           camp[0]["endedAt"] and len(sh) == 1 and "Moyenne" in sh[0]["text"], (camp, sh))
+    a.ctx.close()
+
+    # 9. Cycle démarré le SOIR : 6 demi-journées consécutives soir → matin
+    #    (J1 soir … J4 matin), pas les 3 premiers jours calendaires.
+    eve = slot3(7, 19, "c3") + slot3(8, 7, "c3") + slot3(8, 19, "c3") + slot3(9, 7, "c3") + slot3(9, 19, "c3")
+    cyc3 = [{"id": "c3", "startedAt": ts(7, 19), "endedAt": None}]
+    a = App(b, {"pock-hta-measures": eve + slot3(10, 7, "c3"), "pock-hta-campaigns": cyc3})
+    app = a.pg.inner_text("#app")
+    check("9a soir J1 → matin J4 : cycle complet 18/18", "18/18" in a.text(".camp-meta") and "incomplet" not in app.lower()
+          and not a.text(".verdict-label").startswith("Provisoire"), (a.text(".camp-meta"), a.text(".verdict-sub")))
+    check("9b grille : 4 lignes, J1 sans matin, J4 sans soir", a.pg.locator(".day-row").count() == 4
+          and a.pg.locator(".day-row").first.locator(".slot.na").count() == 1
+          and a.pg.locator(".day-row").last.locator(".slot.na").count() == 1, a.pg.locator(".day-grid").inner_text())
+    check("9c complet : pas de « Prochaine série »", "Prochaine série" not in app, app[:300])
+    rep = a.pg.evaluate("buildReport('c3')")
+    check("9d rapport : pas de « Cycle incomplet »", "Cycle incomplet" not in rep, rep[:400])
+    a.ctx.close()
+    a = App(b, {"pock-hta-measures": eve, "pock-hta-campaigns": cyc3})
+    app = a.pg.inner_text("#app")
+    check("9e 15/18 le matin du J4 : manque « J4 matin 0/3 »", "15/18" in a.text(".camp-meta")
+          and "J4 matin 0/3" in a.text(".verdict-sub") and "J1 matin" not in app, a.text(".verdict-sub"))
+    check("9f prochaine série : ce matin", "Prochaine série : ce matin" in app, app[:300])
+    a.ctx.close()
+    a = App(b, {"pock-hta-measures": eve, "pock-hta-campaigns": cyc3}, now="2026-12-09T21:00:00+01:00")
+    check("9g J3 soir fait : prochaine série demain matin", "Prochaine série : demain matin" in a.pg.inner_text("#app"),
+          a.pg.inner_text("#app")[:300])
     a.ctx.close()
 
     b.close()
