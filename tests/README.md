@@ -25,7 +25,8 @@ not block. `.github/workflows/tests.yml` runs `sync/tests` and the pre-push benc
   confirmed), confirmations before a loss, ghost cycle, guided-series timer on
   its end time (fast-forwarded clock), vibration, aria-live, rest noted in the
   report, thumb entry (focus on SYS, auto-advance, Enter), 44 px targets, AA
-  contrast of the timer, next series in words, « finish and share » at 18/18. Single-engine. Run it after touching `hta.html`.
+  contrast of the timer, next series in words, « finish and share » at 18/18,
+  a cycle started in the evening (evening D1 → morning D4 is complete). Single-engine. Run it after touching `hta.html`.
 - `import-guard.py` — the entry guard of `common.js`: an import file or a
   shared sync blob whose raw-interpolated fields (`id`, `color`, `bg`, `date`,
   `startDate`, `km`) could break out of their JS string or HTML attribute is

@@ -68,6 +68,7 @@
   .dots { display: flex; gap: 4px; }
   .dot { width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--border); }
   .dot.on { background: var(--accent); border-color: var(--accent); }
+  .slot.na { color: var(--text3); }
   .next-series { font-size: 13px; color: var(--text2); margin: 12px 0 4px; }
   .series-done { background: var(--surface); border: 1.5px solid var(--accent); border-radius: 12px; padding: 10px 14px; margin-bottom: 14px; font-size: 13px; color: var(--text2); }
   .series-done b { color: var(--accent-ink); }
@@ -245,20 +246,34 @@ function fmtTime(ts) { return new Date(ts).toLocaleTimeString("fr-FR", { hour: "
 function campMeasures(cid) { return measures.filter(m => m.campaignId === cid).sort((a,b) => a.ts - b.ts); }
 function mean(arr) { return arr.length ? Math.round(arr.reduce((s,x) => s+x, 0) / arr.length) : 0; }
 
-// Couverture du protocole : 3 jours × matin/soir × 3 mesures. 18 mesures le
-// même jour ne font pas un cycle complet — on compte les créneaux remplis
-// (au plus 3 par demi-journée, sur les 3 premiers jours, comme la grille).
-function campCoverage(ms) {
-  const days = [...new Set(ms.map(m => dayKey(m.ts)))].slice(0, DAYS);
-  let filled = 0; const missing = [];
-  for (let i = 0; i < DAYS; i++) {
-    const dk = days[i];
-    [["morning", "matin"], ["evening", "soir"]].forEach(([slot, lbl]) => {
+// Plan du protocole : 6 demi-journées consécutives (3 matins + 3 soirs) à
+// partir du créneau de la 1ʳᵉ mesure. Démarré le soir ⇒ J1 soir … J4 matin.
+// Jours = jours distincts portant des mesures (un jour sauté ne casse pas le
+// cycle). Source unique de la couverture, de la grille et de la prochaine série.
+function campPlan(ms) {
+  if (!ms.length) return [];
+  const eveStart = slotOf(ms[0].ts) === "evening";
+  const days = [...new Set(ms.map(m => dayKey(m.ts)))].slice(0, DAYS + (eveStart ? 1 : 0));
+  const plan = [];
+  for (let i = 0; plan.length < DAYS * 2; i++) {
+    ["morning", "evening"].forEach(slot => {
+      if (plan.length >= DAYS * 2 || (i === 0 && eveStart && slot === "morning")) return;
+      const dk = days[i];
       const n = dk ? ms.filter(m => dayKey(m.ts) === dk && slotOf(m.ts) === slot).length : 0;
-      filled += Math.min(n, PER_SLOT);
-      if (n < PER_SLOT) missing.push(`J${i+1} ${lbl} ${n}/${PER_SLOT}`);
+      plan.push({ i, dk, slot, n });
     });
   }
+  return plan;
+}
+
+// Couverture du protocole : 18 mesures le même jour ne font pas un cycle
+// complet — on compte les créneaux du plan remplis (au plus 3 chacun).
+function campCoverage(ms) {
+  let filled = 0; const missing = [];
+  campPlan(ms).forEach(p => {
+    filled += Math.min(p.n, PER_SLOT);
+    if (p.n < PER_SLOT) missing.push(`J${p.i+1} ${p.slot === "morning" ? "matin" : "soir"} ${p.n}/${PER_SLOT}`);
+  });
   return { filled, missing };
 }
 
@@ -583,18 +598,22 @@ function guidedCardHtml() {
 
 function dayGridHtml(cid) {
   const ms = campMeasures(cid);
-  const days = [...new Set(ms.map(m => dayKey(m.ts)))].slice(0, DAYS);
-  if (!days.length) return `<p class="empty">Aucune mesure encore. Ajoute ta première série du matin.</p>`;
+  const plan = campPlan(ms).filter(p => p.dk);
+  if (!plan.length) return `<p class="empty">Aucune mesure encore. Ajoute ta première série, le matin ou le soir.</p>`;
   const dots = (n) => Array.from({length: PER_SLOT}, (_, i) => `<span class="dot ${i < n ? "on" : ""}"></span>`).join("");
-  const rows = days.map((dk, i) => {
-    const dms = ms.filter(m => dayKey(m.ts) === dk);
-    const morn = dms.filter(m => slotOf(m.ts) === "morning").length;
-    const eve = dms.filter(m => slotOf(m.ts) === "evening").length;
-    const label = fmtDate(dms[0].ts);
+  // Créneau hors protocole (matin du J1 démarré le soir, soir du J4) : un tiret.
+  const cell = (i, slot) => {
+    const p = plan.find(x => x.i === i && x.slot === slot);
+    return p ? `<span class="slot"><span class="dots">${dots(Math.min(p.n, PER_SLOT))}</span></span>`
+             : `<span class="slot na" title="hors protocole">–</span>`;
+  };
+  const rows = [...new Set(plan.map(p => p.i))].map(i => {
+    const dk = plan.find(p => p.i === i).dk;
+    const label = fmtDate(ms.find(m => dayKey(m.ts) === dk).ts);
     return `<div class="day-row">
       <span class="day-label">J${i+1} · ${label}</span>
-      <span class="slot"><span class="dots">${dots(Math.min(morn,PER_SLOT))}</span></span>
-      <span class="slot"><span class="dots">${dots(Math.min(eve,PER_SLOT))}</span></span>
+      ${cell(i, "morning")}
+      ${cell(i, "evening")}
     </div>`;
   }).join("");
   return `<div class="day-grid">
@@ -606,17 +625,20 @@ function dayGridHtml(cid) {
 }
 
 // Prochaine série à faire, dite en clair (créneau = matin avant 12 h, comme slotOf).
-// Rien hors des 3 jours du protocole : le verdict liste alors ce qui manque.
+// Rien hors des 6 demi-journées du plan : le verdict liste alors ce qui manque.
 function nextSeriesText(cid, st) {
   if (st && st.complete) return "";
-  const ms = campMeasures(cid), now = Date.now(), today = dayKey(now);
-  const days = [...new Set(ms.map(m => dayKey(m.ts)))].slice(0, DAYS);
-  if (days.length >= DAYS && !days.includes(today)) return "";
-  const n = slot => ms.filter(m => dayKey(m.ts) === today && slotOf(m.ts) === slot).length;
+  const ms = campMeasures(cid), now = Date.now(), today = dayKey(now), cur = slotOf(now);
   const part = (k, lbl) => k ? `${lbl} (${k}/${PER_SLOT} faites)` : lbl;
-  if (slotOf(now) === "morning") return n("morning") < PER_SLOT ? part(n("morning"), "ce matin") : "ce soir";
-  if (n("evening") < PER_SLOT) return part(n("evening"), "ce soir");
-  return days.length >= DAYS && days[DAYS - 1] === today ? "" : "demain matin";
+  const n = slot => ms.filter(m => dayKey(m.ts) === today && slotOf(m.ts) === slot).length;
+  const plan = campPlan(ms);
+  if (!plan.length) return cur === "morning" ? "ce matin" : "ce soir";
+  const days = [...new Set(plan.filter(p => p.dk).map(p => p.dk))];
+  const ti = days.includes(today) ? days.indexOf(today) : days.length;
+  const has = (i, slot) => plan.some(p => p.i === i && p.slot === slot);
+  if (cur === "morning" && has(ti, "morning") && n("morning") < PER_SLOT) return part(n("morning"), "ce matin");
+  if (has(ti, "evening") && n("evening") < PER_SLOT) return part(n("evening"), "ce soir");
+  return has(ti + 1, "morning") ? "demain matin" : "";
 }
 
 function verdictHtml(st, complete) {
@@ -849,7 +871,7 @@ function render() {
     html += statusHeroHtml();
     html += `<div class="card">
       <div class="card-title">Nouveau cycle</div>
-      <p style="font-size:13px;color:var(--text2);margin-bottom:14px">Le protocole d'automesure : 3 mesures le matin (avant petit-déjeuner et médicaments) et 3 le soir, pendant 3 jours consécutifs. La moyenne des 18 est comparée au seuil ${TH_SYS}/${TH_DIA}.</p>
+      <p style="font-size:13px;color:var(--text2);margin-bottom:14px">Le protocole d'automesure : 3 mesures le matin (avant petit-déjeuner et médicaments) et 3 le soir, pendant 3 jours consécutifs — commencé un soir, le cycle se termine le matin du 4ᵉ jour. La moyenne des 18 est comparée au seuil ${TH_SYS}/${TH_DIA}.</p>
       <button class="btn btn-accent btn-full" onclick="startCampaign()">Démarrer un cycle de 3 jours</button>
     </div>
     <div class="card">
