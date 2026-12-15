@@ -53,6 +53,23 @@ APPS = {
     "hta.html":              "Tension",
 }
 
+# Largeurs jouées (2026-12-15) : le téléphone de Yann est un Galaxy S24 (360 px
+# CSS), réglé en zoom d'affichage +1 (~320 px). Suivi km bouclait sur ses
+# rendus sous ~350 px alors que tous les bancs tournaient à 390-393 px.
+SIZES = [
+    ("s24", "Galaxy S24"),
+    ("s24-zoom", {"viewport": {"width": 320, "height": 700}}),
+    ("pc", {"viewport": {"width": 1280, "height": 900}}),
+]
+# Données fictives : une page vide ne dessine pas ce qui peut boucler (graphique).
+SEEDS = {
+    "suivi-km-loa.html": """localStorage.setItem('pock-km-vehicles', JSON.stringify([{id:'t1',name:'V',color:'#3563e9',startDate:'2025-01-01',durationMonths:37,kmPerYear:10000,excessCostPerKm:0.15}]));
+        localStorage.setItem('pock-km-active','t1');
+        localStorage.setItem('pock-km-t1', JSON.stringify([{id:'a',date:'2025-06-01',km:6000},{id:'b',date:'2026-10-01',km:21000}]));""",
+}
+# Page posée : au-delà, elle se redessine encore toute seule (boucle de rendus).
+MAX_QUIET_MUTATIONS = 0
+
 
 # Serve the repo over loopback HTTP instead of file:// — WebKit blocks
 # manifest.json (CORS, Origin null) on file://, Chromium doesn't. HTTP matches
@@ -68,14 +85,21 @@ def serve_repo():
         srv.shutdown()
 
 
-def run_app(p, engine, base_url, filename, title_hint):
+def run_app(p, engine, base_url, filename, title_hint, size):
     path = REPO_ROOT / filename
     if not path.exists():
         return f"FAIL {filename} — file missing"
 
     errors = []
     b = getattr(p, engine).launch()
-    ctx = b.new_context(viewport={"width": 390, "height": 844})
+    label, opts = size
+    if isinstance(opts, str):
+        opts = dict(p.devices[opts])
+        if engine == "firefox":
+            opts.pop("is_mobile", None)
+    ctx = b.new_context(**opts)
+    if filename in SEEDS:
+        ctx.add_init_script(f"if (!sessionStorage.seeded) {{ {SEEDS[filename]} sessionStorage.seeded = 1; }}")
     page = ctx.new_page()
     page.on("pageerror", lambda e: errors.append(("pageerror", str(e))))
     page.on("console", lambda msg: errors.append(("console.error", msg.text)) if msg.type == "error" else None)
@@ -84,16 +108,22 @@ def run_app(p, engine, base_url, filename, title_hint):
         page.goto(f"{base_url}/{filename}", wait_until="load")
         page.wait_for_timeout(500)  # let any onload JS settle
         title = page.title()
-        page.screenshot(path=SCREENSHOT_DIR / f"{path.stem}-{engine}.png", full_page=True)
+        mutations = page.evaluate("""() => new Promise(r => { let n = 0;
+            const o = new MutationObserver(l => { n += l.length; });
+            o.observe(document, {childList: true, subtree: true, attributes: true, characterData: true});
+            setTimeout(() => { o.disconnect(); r(n); }, 1000); })""")
+        page.screenshot(path=SCREENSHOT_DIR / f"{path.stem}-{engine}-{label}.png", full_page=True)
         problems = []
         if title_hint.lower() not in title.lower():
             problems.append(f"title {title!r} missing hint {title_hint!r}")
+        if mutations > MAX_QUIET_MUTATIONS:
+            problems.append(f"{mutations} mutation(s) du DOM en 1 s une fois la page posée")
         if errors:
             for kind, msg in errors:
                 problems.append(f"{kind}: {msg[:120]}")
         if problems:
-            return f"FAIL {filename} — " + "; ".join(problems)
-        return f"OK   {filename} — title={title!r}"
+            return f"FAIL {filename} [{label}] — " + "; ".join(problems)
+        return f"OK   {filename} [{label}] — title={title!r}"
     finally:
         b.close()
 
@@ -110,8 +140,8 @@ def main():
                 print(f"[{engine}] SKIP — browser can't launch ({str(e).splitlines()[0][:80]})")
                 continue
             print(f"[{engine}]")
-            for fname, hint in APPS.items():
-                result = run_app(p, engine, base_url, fname, hint)
+            for (fname, hint), size in [(a, z) for a in APPS.items() for z in SIZES]:
+                result = run_app(p, engine, base_url, fname, hint, size)
                 print(f"  {result}")
                 total += 1
                 if result.startswith("FAIL"):
