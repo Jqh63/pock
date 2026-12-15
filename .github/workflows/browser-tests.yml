@@ -30,6 +30,11 @@ jobs:
     # du miroir Azure, à 2-15 s pièce certains soirs : runs bloqués > 10 min.
     container:
       image: mcr.microsoft.com/playwright/python:v1.60.0-noble
+    # Dans un conteneur, `run` prend `sh` par défaut : `compgen` et `<<<`
+    # y manquent (exit 127 au 1er run de l'image, 2026-12-15).
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Playwright et dépendances de sync/app.py
