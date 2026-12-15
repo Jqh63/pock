@@ -191,8 +191,12 @@ with sync_playwright() as p:
       Object.defineProperty(Element.prototype, 'innerHTML', {get: d.get, set(v) { if (this.id === 'app') window.__app++; d.set.call(this, v); }});
       for (const [o, m] of [[Number.prototype, 'toLocaleString'], [Date.prototype, 'toLocaleDateString']]) {
         const f = o[m]; o[m] = function () { window.__loc++; return f.apply(this, arguments); }; }"""
-    for label, opts in (("téléphone", p.devices["Pixel 5"]), ("960 px", {"viewport": {"width": 960, "height": 1000}})):
+    # 14c (2026-12-15, encore > 6 s chez Yann) : cadre plus étroit que le minimum
+    # du graphique (300) ⇒ render() se rappelait jusqu'au débordement de pile.
+    for label, opts in (("téléphone", p.devices["Pixel 5"]), ("960 px", {"viewport": {"width": 960, "height": 1000}}),
+                        ("320 px", {"viewport": {"width": 320, "height": 700}})):
         ctx = b.new_context(**opts, timezone_id="Europe/Paris"); pm = ctx.new_page(); pm.clock.set_fixed_time(NOW)
+        errs = []; pm.on("pageerror", lambda e: errs.append(str(e)[:60]))
         pm.goto(f"file://{repo}/suivi-km-loa.html")
         pm.evaluate("""() => { localStorage.setItem('pock-km-vehicles', JSON.stringify([{id:'t1',name:'V',color:'#3563e9',startDate:'2025-01-01',durationMonths:37,kmPerYear:10000,excessCostPerKm:0.15}]));
             localStorage.setItem('pock-km-active','t1'); localStorage.setItem('pock-km-t1', JSON.stringify([{id:'a',date:'2025-06-01',km:6000},{id:'b',date:'2026-10-01',km:21000}])); }""")
@@ -200,6 +204,7 @@ with sync_playwright() as p:
         n = pm.evaluate("[window.__app, window.__loc]")
         check(f"14a {label} : un seul rendu à l'ouverture", n[0] == 1, n[0])
         check(f"14b {label} : aucun formateur recréé par date/nombre", n[1] == 0, n[1])
+        check(f"14c {label} : aucune erreur JS à l'ouverture", not errs, errs[:1])
         ctx.close()
 
     b.close()
