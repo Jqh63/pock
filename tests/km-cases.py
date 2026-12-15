@@ -173,6 +173,15 @@ with sync_playwright() as p:
     px = pm.evaluate("""() => { const s = document.querySelector('.chart-wrap svg'); const vb = s.viewBox.baseVal.width;
         const fs = +document.querySelector('.chart-wrap svg text').getAttribute('font-size'); return fs * s.getBoundingClientRect().width / vb; }""")
     check("12e téléphone : libellés du graphique ≥ 9 px", px >= 9, round(px, 1))
+    # 13 (2026-12-15, irritants mobiles) : ✎/✕ à 29×25 px collés à 2 px, textes à 9-10 px.
+    btn = pm.evaluate("""() => [...document.querySelectorAll('.entry-actions button')].slice(0, 2)
+        .map(b => b.getBoundingClientRect()).map(r => [r.width, r.height, r.left, r.right])""")
+    check("13a téléphone : ✎/✕ ≥ 40×40 px", all(w >= 40 and h >= 40 for w, h, _, _ in btn), btn)
+    check("13b téléphone : ✎ et ✕ espacés ≥ 6 px", len(btn) == 2 and btn[1][2] - btn[0][3] >= 6, btn)
+    tiny = pm.evaluate("""() => [...document.querySelectorAll('body *')].filter(e => !e.closest('svg, .footer, .pock-version')
+        && e.getBoundingClientRect().height && [...e.childNodes].some(n => n.nodeType === 3 && n.textContent.trim())
+        && parseFloat(getComputedStyle(e).fontSize) < 11).map(e => e.className || e.tagName)""")
+    check("13c téléphone : aucun texte informatif < 11 px (hors graphique, pied de page)", not tiny, tiny)
     ctx.close()
 
     b.close()
