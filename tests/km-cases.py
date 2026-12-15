@@ -150,6 +150,31 @@ with sync_playwright() as p:
         const [r,g,b] = f.match(/\d+/g).map(Number); return (r+g+b)/3; }""")
     check("11 mode sombre : zone de dépassement sombre", lum < 80, lum)
 
+    # 12. Revue du 2026-12-15 : ✕ annule l'édition, graphique lisible sur téléphone,
+    #     libellés reliés, pied de page qui suit la sync.
+    pg, dialogs = open_app(b, vehicle("2025-01-15"), [{"id": "a", "date": "2025-06-01", "km": 5200}])
+    pg.click("button[aria-label='Modifier le relevé']"); pg.fill("#editInput", "9999")
+    pg.click("button[aria-label='Annuler']")
+    check("12a ✕ en édition : annule, relevé intact, aucune confirmation",
+          stored(pg) == [{"id": "a", "date": "2025-06-01", "km": 5200}] and not dialogs, (stored(pg), dialogs))
+    pg.click(".sel-add")
+    bad = pg.evaluate("[...document.querySelectorAll('.form-field label')].filter(l => !l.control).length")
+    check("12b formulaire véhicule : 6 libellés reliés", bad == 0, bad)
+    check("12c sans sync : « stockées localement »", "stockées localement" in pg.inner_text(".footer"), pg.inner_text(".footer"))
+    pg.evaluate("localStorage.setItem('pock-sync-url','https://sync.example.com'); localStorage.setItem('pock-sync-token','x')")
+    pg.route("**/*", lambda r: r.abort() if "example.com" in r.request.url else r.continue_())
+    pg.reload()
+    check("12d sync configurée : pied de page le dit", "synchronisées" in pg.inner_text(".footer"), pg.inner_text(".footer"))
+    ctx = b.new_context(**p.devices["Pixel 5"], timezone_id="Europe/Paris"); pm = ctx.new_page(); pm.clock.set_fixed_time(NOW)
+    pm.goto(f"file://{repo}/suivi-km-loa.html")
+    pm.evaluate("""() => { localStorage.setItem('pock-km-vehicles', JSON.stringify([{id:'t1',name:'V',color:'#3563e9',startDate:'2025-01-01',durationMonths:37,kmPerYear:10000,excessCostPerKm:0.15}]));
+        localStorage.setItem('pock-km-active','t1'); localStorage.setItem('pock-km-t1', JSON.stringify([{id:'a',date:'2025-06-01',km:6000},{id:'b',date:'2026-10-01',km:21000}])); }""")
+    pm.reload()
+    px = pm.evaluate("""() => { const s = document.querySelector('.chart-wrap svg'); const vb = s.viewBox.baseVal.width;
+        const fs = +document.querySelector('.chart-wrap svg text').getAttribute('font-size'); return fs * s.getBoundingClientRect().width / vb; }""")
+    check("12e téléphone : libellés du graphique ≥ 9 px", px >= 9, round(px, 1))
+    ctx.close()
+
     b.close()
 
 print("PASS" if not fails else f"FAIL ({len(fails)}) : {', '.join(fails)}")

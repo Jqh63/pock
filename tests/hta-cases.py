@@ -332,6 +332,60 @@ with sync_playwright() as p:
           a.pg.inner_text("#app")[:300])
     a.ctx.close()
 
+    # 10. Revue du 2026-12-15 : série guidée qui survit au rechargement, heure
+    #     d'une mesure corrigeable, pause visible sur la courbe, grille lisible.
+    cyc = {"pock-hta-measures": [], "pock-hta-campaigns": [{"id": "c1", "startedAt": ts(10, 7), "endedAt": None}]}
+    a = App(b, cyc, clock=True)
+    a.pg.click("text=Série guidée")
+    a.pg.clock.fast_forward("01:05")
+    a.pg.fill("#inSys", "127"); a.pg.fill("#inDia", "81"); a.pg.click(".mf-btn")
+    a.pg.reload()
+    check("10a rechargement pendant l'intervalle : série reprise à la mesure 2",
+          a.pg.locator(".guided").count() == 1 and "mesure 2" in a.text(".guided-phase").lower()
+          and len(json.loads(a.stored())) == 1, (a.text(".guided-phase"), a.stored()))
+    a.pg.clock.fast_forward("00:35")
+    check("10b minuteur repris sur l'heure de fin : phase mesure 2 sur 3",
+          a.pg.locator("#guidedTimer").count() == 0 and "mesure 2 sur 3" in a.text(".guided-phase").lower(), a.text(".guided"))
+    a.accept = True
+    a.pg.click("text=Arrêter la série"); a.pg.reload()
+    check("10c série arrêtée : pas reprise au rechargement", a.pg.locator(".guided").count() == 0, a.text(".guided"))
+    a.ctx.close()
+    a = App(b, {"pock-hta-measures": slot3(9, 7, "c1"), "pock-hta-campaigns": cyc["pock-hta-campaigns"]})
+    a.pg.evaluate("sessionStorage.setItem('pock-hta-guided', JSON.stringify({cid:'c1',phase:'gap',idx:1,endsAt:Date.now(),phaseStart:Date.now(),savedAt:Date.now()-31*60e3}))")
+    a.pg.reload()
+    check("10d série de plus de 30 min : pas reprise", a.pg.locator(".guided").count() == 0, a.text(".guided"))
+    a.ctx.close()
+    # Série du matin saisie à 12 h 30 : rangée « soir », corrigée à 8 h 30.
+    a = App(b, {"pock-hta-measures": [meas(ts(9, 12, 30), 128, 80, None, "c1")], "pock-hta-campaigns": cyc["pock-hta-campaigns"]})
+    a.pg.click("text=Détail des 1 mesures")
+    a.pg.click("button[aria-label=Modifier]")
+    check("10j ✎ dans le cycle en cours : ligne d'édition visible", a.pg.locator("#emSys").is_visible(), "masquée")
+    a.pg.fill("#emWhen", "2026-12-09T08:30"); a.pg.click("button[aria-label=Valider]")
+    m = json.loads(a.stored())[0]
+    check("10e heure corrigée : horodatage 8 h 30 enregistré", m["ts"] == ts(9, 8, 30), m)
+    slots = a.pg.locator(".day-row").first.locator(".slot .sr-only").all_inner_texts()
+    check("10f grille : texte lecteur d'écran par créneau", slots == ["matin 1 sur 3", "soir 0 sur 3"], slots)
+    a.ctx.close()
+    a = App(b, {"pock-hta-measures": [meas(ts(9, 12, 30), 128, 80)]})
+    a.pg.click("button[aria-label=Modifier]")
+    a.pg.fill("#emWhen", "2026-12-11T08:30"); a.pg.click("button[aria-label=Valider]")
+    check("10g heure dans le futur refusée", json.loads(a.stored())[0]["ts"] == ts(9, 12, 30)
+          and any("futur" in d for d in a.dialogs), (a.stored(), a.dialogs))
+    a.ctx.close()
+    pts_ = slot3(1, 7, None) + slot3(1, 19, None) + slot3(2, 7, None) + slot3(9, 7, None)
+    a = App(b, {"pock-hta-measures": pts_})
+    # 3 points puis 1 point isolé : 1 segment tracé par courbe (sys, dia), plus la marque.
+    nline = a.pg.locator(".chart-wrap polyline").count()
+    gap = [t.text_content() for t in a.pg.locator(".ch-gap text").all()]
+    pts_x = a.pg.locator(".chart-wrap polyline").first.get_attribute("points").count(",")
+    check("10h pause de 7 j : courbe coupée et marquée", nline == 2 and pts_x == 3 and gap == ["7 j"], (nline, pts_x, gap))
+    a.ctx.close()
+    a = App(b, {"pock-hta-measures": slot3(1, 7, None) + slot3(1, 19, None) + slot3(3, 7, None)})
+    check("10i écart de 2 j : courbe continue, pas de marque",
+          a.pg.locator(".chart-wrap polyline").count() == 2 and a.pg.locator(".ch-gap").count() == 0,
+          a.pg.locator(".chart-wrap polyline").count())
+    a.ctx.close()
+
     b.close()
 
 print(f"\n{'OK' if not fails else 'ÉCHEC'} — {len(fails)} échec(s)")

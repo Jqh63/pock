@@ -141,6 +141,9 @@
   .edit-bp { width: 56px; min-height: 44px; padding: 5px 6px; border: 1px solid var(--border); border-radius: 6px; font-size: 16px; font-family: var(--font-mono); text-align: center; background: var(--bg); color: var(--text); }
   .edit-bp.pulse { width: 64px; }
   .edit-sep { color: var(--text3); font-family: var(--font-mono); }
+  .edit-bp-row { flex-wrap: wrap; }
+  .edit-when { flex-basis: 100%; display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--text3); margin-top: 6px; }
+  .edit-when input { min-height: 44px; padding: 5px 6px; border: 1px solid var(--border); border-radius: 6px; font-size: 16px; background: var(--bg); color: var(--text); min-width: 0; }
   @media (max-width: 390px) {
     .hist-main { font-size: 14px; }
     .verdict-val { font-size: 24px; }
@@ -368,11 +371,30 @@ function startEditMeasure(id) {
   editMeasureId = id; render();
   const el = document.getElementById("emSys"); if (el) { el.focus(); el.select(); }
 }
+// Le re-rendu referme les <details> : garder ouvert celui de la mesure éditée,
+// sinon ✎ dans un cycle masquait aussitôt la ligne d'édition.
+function editingIn(cid) { return !!editMeasureId && measures.some(m => m.id === editMeasureId && m.campaignId === cid); }
 function cancelEditMeasure() { editMeasureId = null; render(); }
+// Heure locale au format d'un <input type="datetime-local"> (minute près).
+function localDT(ts) {
+  const d = new Date(ts), z = n => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}`;
+}
+// L'heure d'une mesure décide de son créneau (slotOf) : une série du matin
+// saisie après midi se corrige ici. Inchangée ⇒ horodatage d'origine gardé.
+function readWhen(m) {
+  const el = document.getElementById("emWhen");
+  if (!el || !el.value || el.value === localDT(m.ts)) return m.ts;
+  const ts = new Date(el.value).getTime();
+  if (!Number.isFinite(ts)) { alert("Date ou heure invalide."); return null; }
+  if (ts > Date.now() + 60e3) { alert("La mesure ne peut pas être dans le futur."); return null; }
+  return ts;
+}
 function saveEditMeasure(id) {
   const v = readBp("emSys", "emDia", "emPulse"); if (!v) return;
   const m = measures.find(x => x.id === id);
-  if (m) { m.sys = v.sys; m.dia = v.dia; m.pulse = v.pulse; saveMeasures(); }
+  const ts = m ? readWhen(m) : null; if (m && ts === null) return;
+  if (m) { m.sys = v.sys; m.dia = v.dia; m.pulse = v.pulse; m.ts = ts; saveMeasures(); }
   editMeasureId = null; render();
 }
 
@@ -446,6 +468,30 @@ function fmtDur(sec) { return sec >= 60 && sec % 60 === 0 ? (sec / 60) + " min" 
 // ralenti ou suspendu) ne décale plus le repos.
 let guided = null;
 let guidedTimerId = null;
+// La série survit à un rechargement (fusion de sync, mise à jour de l'app) :
+// copie en sessionStorage (onglet seul, jamais synchronisée), reprise au
+// chargement tant que son cycle est ouvert et qu'elle date de moins de 30 min.
+const GUIDED_KEY = "pock-hta-guided";
+function saveGuided() {
+  try {
+    if (!guided) { sessionStorage.removeItem(GUIDED_KEY); return; }
+    const { wakeLock, ...g } = guided;
+    sessionStorage.setItem(GUIDED_KEY, JSON.stringify({ ...g, savedAt: Date.now() }));
+  } catch (_) {}
+}
+function restoreGuided() {
+  let g = null;
+  try { g = JSON.parse(sessionStorage.getItem(GUIDED_KEY)); } catch (_) {}
+  if (!g || typeof g !== "object" || Date.now() - (+g.savedAt || 0) > 30 * 60e3
+      || !campaigns.some(c => c.id === g.cid && !c.endedAt)
+      || !["rest", "gap", "measuring"].includes(g.phase) || !(g.idx >= 0 && g.idx < PER_SLOT)) {
+    try { sessionStorage.removeItem(GUIDED_KEY); } catch (_) {}
+    return;
+  }
+  guided = { cid: g.cid, phase: g.phase, idx: g.idx, endsAt: +g.endsAt, phaseStart: +g.phaseStart, waited: +g.waited || 0, wakeLock: null };
+  if (guided.phase !== "measuring") guidedTimerId = setInterval(tick, 500);
+  acquireWake();
+}
 let seriesDoneAt = 0;   // message « Série terminée » (10 min, non persisté)
 let durOpen = false;    // <details> des durées : reste ouvert au re-rendu
 
@@ -473,10 +519,12 @@ function tick() {
 function startWait(phase, sec) {
   guided.phase = phase; guided.phaseStart = Date.now(); guided.endsAt = Date.now() + sec * 1000;
   stopTick(); guidedTimerId = setInterval(tick, 500);
+  saveGuided();
 }
 function toMeasuring(signal) {
   guided.waited = Math.round((Date.now() - guided.phaseStart) / 1000);
   guided.phase = "measuring";
+  saveGuided();
   if (signal) endSignal();
   render();
   focusSys();
@@ -524,7 +572,7 @@ function cancelGuided() {
   if (!guided) return;
   const done = guided.idx;
   if (!confirm(`Arrêter la série ? ${done ? `Les ${done} mesure(s) déjà saisie(s) sont gardées.` : "Aucune mesure n'a encore été saisie dans cette série."}`)) return;
-  stopTick(); releaseWake(); guided = null; render();
+  stopTick(); releaseWake(); guided = null; saveGuided(); render();
   announce("Série arrêtée.");
 }
 function submitGuided() {
@@ -538,7 +586,7 @@ function submitGuided() {
     guided.idx++; startWait("gap", gapSec()); render();
     announce(`Mesure enregistrée. Patiente ${fmtDur(gapSec())} avant la mesure ${guided.idx + 1}.`);
   } else {
-    stopTick(); releaseWake(); guided = null; seriesDoneAt = Date.now(); render();
+    stopTick(); releaseWake(); guided = null; saveGuided(); seriesDoneAt = Date.now(); render();
     announce("Série terminée : 3 mesures enregistrées.");
   }
 }
@@ -604,8 +652,9 @@ function dayGridHtml(cid) {
   // Créneau hors protocole (matin du J1 démarré le soir, soir du J4) : un tiret.
   const cell = (i, slot) => {
     const p = plan.find(x => x.i === i && x.slot === slot);
-    return p ? `<span class="slot"><span class="dots">${dots(Math.min(p.n, PER_SLOT))}</span></span>`
-             : `<span class="slot na" title="hors protocole">–</span>`;
+    const lbl = slot === "morning" ? "matin" : "soir";
+    return p ? `<span class="slot"><span class="dots" aria-hidden="true">${dots(Math.min(p.n, PER_SLOT))}</span><span class="sr-only">${lbl} ${Math.min(p.n, PER_SLOT)} sur ${PER_SLOT}</span></span>`
+             : `<span class="slot na" title="hors protocole"><span aria-hidden="true">–</span><span class="sr-only">${lbl} hors protocole</span></span>`;
   };
   const rows = [...new Set(plan.map(p => p.i))].map(i => {
     const dk = plan.find(p => p.i === i).dk;
@@ -763,7 +812,20 @@ function chartHtml() {
       + `<text x="${(padL-5).toFixed(1)}" y="${(yh+3).toFixed(1)}" font-size="9" fill="${color}" text-anchor="end" font-family="var(--font-mono)">${hi}</text>`;
   };
 
-  const line = (key, color) => `<polyline fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" points="${pts.map((p,i) => x(i).toFixed(1)+","+y(p[key]).toFixed(1)).join(" ")}"/>`;
+  // Axe à pas constant (un point = une demi-journée) : un arrêt de plus de
+  // GAP_DAYS jours coupe la courbe et se signale par un trait « N j », sinon
+  // 20 jours sans mesure ressemblaient à deux séries consécutives.
+  const GAP_DAYS = 4;
+  const gaps = [];
+  pts.forEach((p, i) => { if (i && p.ts - pts[i-1].ts > GAP_DAYS * 864e5) gaps.push(i); });
+  const segs = [];
+  [0, ...gaps].forEach((st, k) => segs.push(pts.slice(st, k < gaps.length ? gaps[k] : pts.length).map((p, j) => [st + j, p])));
+  const line = (key, color) => segs.filter(sg => sg.length > 1).map(sg => `<polyline fill="none" stroke="${color}" stroke-width="2" stroke-linejoin="round" points="${sg.map(([i,p]) => x(i).toFixed(1)+","+y(p[key]).toFixed(1)).join(" ")}"/>`).join("");
+  const gapMarks = gaps.map(i => {
+    const gx = ((x(i-1) + x(i)) / 2).toFixed(1), days = Math.round((pts[i].ts - pts[i-1].ts) / 864e5);
+    return `<g class="ch-gap"><line x1="${gx}" y1="${padTop}" x2="${gx}" y2="${H-padBot}" stroke="var(--text3)" stroke-width="1" stroke-dasharray="3 3"/>`
+      + `<text x="${gx}" y="${padTop-3}" font-size="9" fill="var(--text3)" text-anchor="middle">${days} j</text></g>`;
+  }).join("");
 
   // Points couleur de leur ligne. Tooltip = date · slot · valeur moyenne.
   const dots = (key, color) => pts.map((p,i) => {
@@ -790,11 +852,12 @@ function chartHtml() {
     <div class="chart-wrap"><svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Courbes systolique et diastolique par demi-journée avec bandes cibles remplies : systolique sous 135 en menthe, diastolique sous 85 en cacao. Un point hors de sa bande est hors cible.">
       ${band(SYS_GOAL[0], SYS_GOAL[1], SYS_COLOR)}
       ${band(DIA_GOAL[0], DIA_GOAL[1], DIA_COLOR)}
+      ${gapMarks}
       ${line("dia", DIA_COLOR)}${line("sys", SYS_COLOR)}
       ${dots("dia", DIA_COLOR)}${dots("sys", SYS_COLOR)}
       ${xLabels}
     </svg></div>
-    <p class="chart-note">Bandes = zones cibles (sous 135 / 85 mmHg) · 1 point = moyenne d'une demi-journée · <b>M</b> matin, <b>S</b> soir</p>
+    <p class="chart-note">Bandes = zones cibles (sous 135 / 85 mmHg) · 1 point = moyenne d'une demi-journée · <b>M</b> matin, <b>S</b> soir${gaps.length ? ` · pointillé = pause de plus de ${GAP_DAYS} j` : ""}</p>
     </div>`;
 }
 
@@ -809,6 +872,7 @@ function measureRowHtml(m, opts) {
         <span class="edit-sep">/</span>
         <input class="edit-bp" id="emDia" type="text" inputmode="numeric" pattern="[0-9]*" value="${esc(m.dia)}" aria-label="DIA" enterkeyhint="next" oninput="bpInput(this,'emPulse',200)" onkeydown="bpKey(event,'emPulse',()=>saveEditMeasure('${m.id}'))">
         <input class="edit-bp pulse" id="emPulse" type="text" inputmode="numeric" pattern="[0-9]*" value="${esc(m.pulse || '')}" placeholder="bpm" aria-label="Pouls" enterkeyhint="done" onkeydown="bpKey(event,null,()=>saveEditMeasure('${m.id}'))">
+        <label class="edit-when" for="emWhen">Le <input id="emWhen" type="datetime-local" value="${localDT(m.ts)}" max="${localDT(Date.now())}"></label>
       </div>
       <div class="hist-actions">
         <button class="btn-ghost ok" onclick="saveEditMeasure('${m.id}')" aria-label="Valider">✓</button>
@@ -857,7 +921,7 @@ function render() {
       <button class="btn btn-accent btn-full" style="margin-top:6px" onclick="startGuided('${ac.id}')">▶ Série guidée (3 mesures minutées)</button>
       <details style="margin-top:12px"><summary style="font-size:12px;color:var(--text3);cursor:pointer">Saisie manuelle d'une mesure</summary>
         <div style="margin-top:10px">${measureFormHtml("addMeasure('" + ac.id + "')")}</div></details>
-      ${n ? `<details style="margin-top:8px"><summary style="font-size:12px;color:var(--text3);cursor:pointer">Détail des ${n} mesures (éditer / supprimer)</summary>
+      ${n ? `<details style="margin-top:8px" ${editingIn(ac.id) ? "open" : ""}><summary style="font-size:12px;color:var(--text3);cursor:pointer">Détail des ${n} mesures (éditer / supprimer)</summary>
         <div style="margin-top:10px">${campMeasures(ac.id).slice().reverse().map(m => measureRowHtml(m, { slot: true })).join("")}</div></details>` : ""}
       ${st ? `<div style="margin-top:14px">${verdictHtml(st, st.complete)}</div>` : ""}
       <div style="margin-top:6px">${st && st.complete
@@ -907,7 +971,7 @@ function render() {
             <button class="btn-ghost" onclick="shareReport('${c.id}')" aria-label="Rapport médecin">📋</button>
             <button class="btn-ghost" onclick="deleteCampaign('${c.id}')" aria-label="Supprimer le cycle">✕</button></div>
         </div>
-        <details class="hist-details"><summary>Détail des ${ms.length} mesures</summary>
+        <details class="hist-details" ${editingIn(c.id) ? "open" : ""}><summary>Détail des ${ms.length} mesures</summary>
           <div class="hist-measures">${ms.map(m => measureRowHtml(m, { slot: true })).join("")}</div>
         </details>
       </div>`;
@@ -930,7 +994,9 @@ function render() {
   document.getElementById("app").innerHTML = html;
 }
 
+restoreGuided();
 render();
+if (guided) { if (guided.phase === "measuring") focusSys(); else tick(); }
 </script>
 </body>
 </html>
