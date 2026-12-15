@@ -140,6 +140,12 @@ with serve_repo() as base, sync_playwright() as p:
             # après le ✓, le panneau lisait « cache absent » (CI main rouge
             # les 2026-12-10 et 2026-12-15, reproduit en retardant register).
             page.evaluate("() => navigator.serviceWorker.ready.then(() => true)")
+            # Texte remis à « — » : le chargement y a déjà écrit « cache absent »
+            # (1re visite, normal) et l'attente ci-dessous relisait ce texte
+            # périmé si le recalcul de l'ouverture tardait (CI main rouge encore
+            # le 2026-12-15 après l'attente du SW ; reproduit en ralentissant
+            # caches.keys()).
+            page.evaluate("() => document.getElementById('diagVersion').textContent = 'Version : —'")
             page.click("#dataToggle")
             page.wait_for_function(
                 "() => document.getElementById('diagVersion').textContent !== 'Version : —'")
