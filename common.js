@@ -381,6 +381,12 @@ function pockSyncConfig() {
 //   dirty = modifs locales pas encore poussées
 // App absente = jamais synchronisée sur cet appareil (ou état d'avant le
 // 2026-10-11) : sa 1ʳᵉ sync FUSIONNE local et serveur, rien n'est effacé.
+// Pied de page des apps : ne pas dire « stockées localement » quand une copie
+// part aussi vers le serveur de sync.
+function pockStorageLabel() {
+  return pockSyncConfig() ? 'Données sur cet appareil · synchronisées' : 'Données stockées localement';
+}
+
 function pockSyncState() {
   try { return JSON.parse(localStorage.getItem('pock-sync-state')) || {}; }
   catch (_) { return {}; }
