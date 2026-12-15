@@ -165,7 +165,7 @@ with sync_playwright() as p:
     pg.route("**/*", lambda r: r.abort() if "example.com" in r.request.url else r.continue_())
     pg.reload()
     check("12d sync configurée : pied de page le dit", "synchronisées" in pg.inner_text(".footer"), pg.inner_text(".footer"))
-    ctx = b.new_context(**p.devices["Pixel 5"], timezone_id="Europe/Paris"); pm = ctx.new_page(); pm.clock.set_fixed_time(NOW)
+    ctx = b.new_context(**p.devices["Galaxy S24"], timezone_id="Europe/Paris"); pm = ctx.new_page(); pm.clock.set_fixed_time(NOW)
     pm.goto(f"file://{repo}/suivi-km-loa.html")
     pm.evaluate("""() => { localStorage.setItem('pock-km-vehicles', JSON.stringify([{id:'t1',name:'V',color:'#3563e9',startDate:'2025-01-01',durationMonths:37,kmPerYear:10000,excessCostPerKm:0.15}]));
         localStorage.setItem('pock-km-active','t1'); localStorage.setItem('pock-km-t1', JSON.stringify([{id:'a',date:'2025-06-01',km:6000},{id:'b',date:'2026-10-01',km:21000}])); }""")
@@ -193,7 +193,7 @@ with sync_playwright() as p:
         const f = o[m]; o[m] = function () { window.__loc++; return f.apply(this, arguments); }; }"""
     # 14c (2026-12-15, encore > 6 s chez Yann) : cadre plus étroit que le minimum
     # du graphique (300) ⇒ render() se rappelait jusqu'au débordement de pile.
-    for label, opts in (("téléphone", p.devices["Pixel 5"]), ("960 px", {"viewport": {"width": 960, "height": 1000}}),
+    for label, opts in (("téléphone", p.devices["Galaxy S24"]), ("960 px", {"viewport": {"width": 960, "height": 1000}}),
                         ("320 px", {"viewport": {"width": 320, "height": 700}})):
         ctx = b.new_context(**opts, timezone_id="Europe/Paris"); pm = ctx.new_page(); pm.clock.set_fixed_time(NOW)
         errs = []; pm.on("pageerror", lambda e: errs.append(str(e)[:60]))

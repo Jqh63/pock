@@ -140,7 +140,7 @@ def main():
         for scheme in ("light", "dark"):
             for app, states in STATES.items():
                 for state, action in states:
-                    ctx = browser.new_context(viewport={"width": 390, "height": 844},
+                    ctx = browser.new_context(viewport={"width": 360, "height": 780},  # Galaxy S24
                                               color_scheme=scheme)
                     ctx.add_init_script(f"if (!sessionStorage.seeded) {{ {SEED}; sessionStorage.seeded = 1; }}")
                     page = ctx.new_page()
