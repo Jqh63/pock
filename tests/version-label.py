@@ -136,6 +136,10 @@ with serve_repo() as base, sync_playwright() as p:
         if fname == "index.html":
             # Le panneau se recalcule à l'ouverture : l'ouvrir comme un humain
             # (lu au chargement, il peut précéder le cache à la 1re visite).
+            # SW prêt d'abord : sur un runner lent l'enregistrement arrive
+            # après le ✓, le panneau lisait « cache absent » (CI main rouge
+            # les 2026-12-10 et 2026-12-15, reproduit en retardant register).
+            page.evaluate("() => navigator.serviceWorker.ready.then(() => true)")
             page.click("#dataToggle")
             page.wait_for_function(
                 "() => document.getElementById('diagVersion').textContent !== 'Version : —'")
