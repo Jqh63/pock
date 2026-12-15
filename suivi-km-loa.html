@@ -225,7 +225,10 @@ let editDateVal = "";
 // Largeur du graphique = largeur réelle de son cadre (mesurée après rendu) :
 // un viewBox fixe de 700 réduit à ~330 px sur téléphone rendait les libellés
 // à ~6 px. Le viewBox suit l'écran, les tailles de police restent en px réels.
-let chartW = 700;
+// 1er rendu à la bonne largeur : sinon render() dessinait, mesurait le cadre
+// et redessinait tout (2 rendus à chaque ouverture). Formule = CSS de .app,
+// .card et .chart-wrap ; la correction après rendu reste en filet.
+let chartW = Math.max(300, Math.min(700, Math.min(window.innerWidth || 700, 640) - 58));
 
 function saveVehicles() { localStorage.setItem(VEHICLES_KEY, JSON.stringify(vehicles)); }
 function getVehicle() { return vehicles.find(v => v.id === activeId) || vehicles[0] || null; }
@@ -271,8 +274,14 @@ function localISODate(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 function daysBetween(a, b) { return Math.floor((b - a) / 864e5); }
-function fmtDate(d) { return d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" }); }
-function fmtNum(n) { return typeof n === "number" ? n.toLocaleString("fr-FR") : esc(n); }
+// Formateurs créés une fois : toLocale*String en recrée un à chaque appel
+// (~100 dates par rendu, l'essentiel du coût d'ouverture sur téléphone).
+const FMT_DATE = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+const FMT_MONTH = new Intl.DateTimeFormat("fr-FR", { month: "short", year: "2-digit" });
+const FMT_NUM = new Intl.NumberFormat("fr-FR");
+const FMT_EUR = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+function fmtDate(d) { return FMT_DATE.format(d); }
+function fmtNum(n) { return typeof n === "number" ? FMT_NUM.format(n) : esc(n); }
 function deltaText(d) {
   const abs = Math.abs(d);
   if (d === 0) return { sign: '', abs: 0, label: 'km pile ✓', cls: 'success' };
@@ -351,7 +360,7 @@ function render() {
   // Current excess if contract ended now
   const currentExcess = Math.max(0, currentKm - C.totalKm);
   const currentCost = currentExcess * excessRate;
-  const fmtEur = n => n.toLocaleString("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
+  const fmtEur = n => FMT_EUR.format(n);
 
   // #4 Allowance : combien de km/jour on peut encore rouler pour finir pile dans
   // le forfait, à partir du dernier relevé (daysRemaining ci-dessus).
@@ -371,7 +380,7 @@ function render() {
   for (let m = 0; m <= C.durationMonths; m++) {
     const d = new Date(C.start);
     d.setMonth(d.getMonth() + m);
-    chartData.push({ month: m, label: d.toLocaleDateString("fr-FR", { month: "short", year: "2-digit" }), expected: Math.round(C.kmPerDay * daysBetween(C.start, d)) });
+    chartData.push({ month: m, label: FMT_MONTH.format(d), expected: Math.round(C.kmPerDay * daysBetween(C.start, d)) });
   }
   // Plafonné à la fin du contrat : un relevé de restitution sortait du cadre.
   const entryPts = sorted.map(e => ({ month: Math.min(C.durationMonths, Math.max(0, daysBetween(C.start, new Date(e.date))) / 30.44), km: e.km }));
@@ -554,7 +563,7 @@ function render() {
         <div class="entry-list">${[...sorted].reverse().map(e=>{
           const d=new Date(e.date);const dfs=Math.min(totalDays,Math.max(0,daysBetween(C.start,d)));const exp=Math.round(C.kmPerDay*dfs);const diff=e.km-exp;
           const isEditing = editingId!==null && String(editingId)===String(e.id);
-          return`<div class="entry"><div class="entry-date">${isEditing?`<input class="edit-input" type="date" id="editDateInput" value="${e.date}" style="width:100%;max-width:150px">`:d.toLocaleDateString("fr-FR",{day:"numeric",month:"short",year:"numeric"})}</div><div class="entry-vals"><div class="entry-km">${isEditing?`<input class="edit-input" type="text" inputmode="numeric" pattern="[0-9]*" id="editInput" value="${esc(String(editKmVal))}" onkeydown="if(event.key==='Enter')saveEdit('${e.id}')">`:`${fmtNum(e.km)} km`}</div><div class="entry-delta" style="color:${diff>0?'var(--danger)':'var(--success)'}">${diff>0?'+':''}${fmtNum(diff)} km</div></div><div class="entry-actions">${isEditing?`<button onclick="saveEdit('${e.id}')" aria-label="Valider">✓</button><button onclick="cancelEdit()" aria-label="Annuler">✕</button>`:`<button onclick="startEdit('${e.id}',${e.km},'${e.date}')" aria-label="Modifier le relevé">✎</button><button class="del" onclick="deleteEntry('${e.id}')" aria-label="Supprimer le relevé">✕</button>`}</div></div>`;
+          return`<div class="entry"><div class="entry-date">${isEditing?`<input class="edit-input" type="date" id="editDateInput" value="${e.date}" style="width:100%;max-width:150px">`:fmtDate(d)}</div><div class="entry-vals"><div class="entry-km">${isEditing?`<input class="edit-input" type="text" inputmode="numeric" pattern="[0-9]*" id="editInput" value="${esc(String(editKmVal))}" onkeydown="if(event.key==='Enter')saveEdit('${e.id}')">`:`${fmtNum(e.km)} km`}</div><div class="entry-delta" style="color:${diff>0?'var(--danger)':'var(--success)'}">${diff>0?'+':''}${fmtNum(diff)} km</div></div><div class="entry-actions">${isEditing?`<button onclick="saveEdit('${e.id}')" aria-label="Valider">✓</button><button onclick="cancelEdit()" aria-label="Annuler">✕</button>`:`<button onclick="startEdit('${e.id}',${e.km},'${e.date}')" aria-label="Modifier le relevé">✎</button><button class="del" onclick="deleteEntry('${e.id}')" aria-label="Supprimer le relevé">✕</button>`}</div></div>`;
         }).join('')}</div>`}
     </div>
     <div class="footer">Pock · ${pockStorageLabel()}</div>
