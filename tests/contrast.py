@@ -149,6 +149,12 @@ def main():
                     if action:
                         page.evaluate(action)
                         page.wait_for_timeout(300)
+                    # Fin des animations finies avant la mesure : le fondu
+                    # d'apparition (.35 s) mesuré à 300 ms donnait 4,49:1 au
+                    # lieu de 5,3:1, une vue sur deux (2026-12-15).
+                    page.evaluate("() => Promise.all(document.getAnimations()"
+                                  ".filter(a => a.effect && a.effect.getTiming().iterations !== Infinity)"
+                                  ".map(a => a.finished.catch(() => null)))")
                     res = page.evaluate(SCAN)
                     name = f"{app.removesuffix('.html')}-{state}-{scheme}"
                     page.screenshot(path=str(SCREENSHOT_DIR / f"contrast-{name}.png"), full_page=True)
