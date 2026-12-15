@@ -569,7 +569,11 @@ function render() {
     <div class="footer">Pock · ${pockStorageLabel()}</div>
   `;
   const wrapW = document.querySelector(".chart-wrap")?.clientWidth;
-  if (wrapW && Math.abs(wrapW - chartW) > 8) { chartW = Math.max(300, Math.min(700, wrapW)); render(); }
+  // Comparer à la largeur BORNÉE : cadre < 292 px (écran 320 px, zoom
+  // d'affichage) ⇒ chartW reste à 300, l'écart ne retombait jamais sous 8 px
+  // et render() se rappelait jusqu'au débordement de pile (6-9 s, 2026-12-15).
+  const targetW = wrapW ? Math.max(300, Math.min(700, wrapW)) : chartW;
+  if (Math.abs(targetW - chartW) > 8) { chartW = targetW; render(); }
 }
 
 function vehicleFormHtml(v) {
