@@ -15,7 +15,8 @@ permissions:
   contents: read
 
 env:
-  # Le Playwright du poste sur lequel les bancs sont écrits.
+  # Le Playwright du poste sur lequel les bancs sont écrits. Changer ici ⇒
+  # changer aussi le tag de container.image ci-dessous (env n'y est pas lisible).
   PLAYWRIGHT_VERSION: 1.60.0
 
 jobs:
@@ -24,16 +25,33 @@ jobs:
     # Épinglé : Playwright 1.60.0 n'installe pas ses navigateurs sur ubuntu 26.04.
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    # Image officielle : navigateurs et paquets système déjà dedans. Avant
+    # (2026-12-15), `playwright install --with-deps` tirait ~130 paquets apt
+    # du miroir Azure, à 2-15 s pièce certains soirs : runs bloqués > 10 min.
+    container:
+      image: mcr.microsoft.com/playwright/python:v1.60.0-noble
+    # Dans un conteneur, `run` prend `sh` par défaut : `compgen` et `<<<`
+    # y manquent (exit 127 au 1er run de l'image, 2026-12-15).
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
-        with:
-          python-version: '3.12'
-      - name: Playwright, moteurs et dépendances de sync/app.py
+      # Le dépôt n'appartient pas à l'utilisateur du conteneur : sans ça,
+      # git refuse (« dubious ownership ») et version-label.py casse sur ls-files.
+      - name: Dépôt déclaré sûr pour git
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git ls-files >/dev/null
+      - name: Playwright et dépendances de sync/app.py
         run: |
           python -m pip install --quiet "playwright==${PLAYWRIGHT_VERSION}" \
             'fastapi==0.139.2' 'httpx==0.28.1'
-          python -m playwright install --with-deps chromium webkit
+          # Image et paquet doivent être de la même version, sinon les
+          # navigateurs de /ms-playwright ne sont pas ceux attendus.
+          v="$(python -m playwright --version)"
+          [ "$v" = "Version ${PLAYWRIGHT_VERSION}" ] || { echo "::error::paquet $v ≠ image ${PLAYWRIGHT_VERSION}"; exit 1; }
+          compgen -G "$PLAYWRIGHT_BROWSERS_PATH/chromium-*" >/dev/null && compgen -G "$PLAYWRIGHT_BROWSERS_PATH/webkit-*" >/dev/null
       - name: Tous les bancs de tests/
         run: |
           set +e
