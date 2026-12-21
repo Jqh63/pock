@@ -233,10 +233,22 @@ let editDateVal = "";
 // .card et .chart-wrap ; la correction après rendu reste en filet.
 let chartW = Math.max(300, Math.min(700, Math.min(window.innerWidth || 700, 640) - 58));
 
-function saveVehicles() { localStorage.setItem(VEHICLES_KEY, JSON.stringify(vehicles)); }
-// Véhicule rendu = returnedOn (AAAA-MM-JJ) : archivé, relevés conservés,
-// lecture seule (plus de saisie), supprimable à la main plus tard.
-function isArchived(v) { return !!(v && v.returnedOn); }
+// Écriture refusée (quota plein, navigation privée) : le dire, au lieu de
+// laisser l'écran montrer comme enregistré ce qui ne l'est pas (panel 2026-12-21).
+function storeOrWarn(key, value) {
+  try { localStorage.setItem(key, value); return true; }
+  catch (_) { alert("Impossible d'enregistrer sur cet appareil (stockage plein ?). Rien n'a été modifié."); return false; }
+}
+function saveVehicles() {
+  if (storeOrWarn(VEHICLES_KEY, JSON.stringify(vehicles))) return true;
+  vehicles = pockLoadList(VEHICLES_KEY, vehicles); // modif en mémoire annulée
+  return false;
+}
+// Véhicule rendu = returnedOn (AAAA-MM-JJ valide) : archivé, relevés conservés,
+// lecture seule (plus de saisie), supprimable à la main plus tard. Valeur
+// invalide reçue par sync ou import ⇒ traité comme en cours (la page plantait).
+function isISODate(s) { return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(s)); }
+function isArchived(v) { return !!v && isISODate(v.returnedOn); }
 function getVehicle() { return vehicles.find(v => v.id === activeId) || vehicles[0] || null; }
 
 function vehicleMeta(v) {
@@ -256,10 +268,10 @@ function getEntries(v) {
   return entriesCache[v.id];
 }
 function setEntries(v, data) {
-  if (!v) return;
-  const key = "pock-km-" + v.id;
+  if (!v) return false;
+  if (!storeOrWarn("pock-km-" + v.id, JSON.stringify(data))) { delete entriesCache[v.id]; return false; }
   entriesCache[v.id] = data;
-  localStorage.setItem(key, JSON.stringify(data));
+  return true;
 }
 
 // Saisie numérique tolérante aux séparateurs de milliers (« 12 345 », « 12.345 »)
@@ -317,12 +329,14 @@ function render() {
   const C = vehicleMeta(V);
   const ACCENT = V.color || COLORS[0];
   const entries = getEntries(V);
-  const now = new Date();
+  const archived = isArchived(V);
+  // Véhicule rendu : le temps s'arrête à la restitution (barre de temps,
+  // âge du dernier relevé), il n'avance plus avec aujourd'hui.
+  const now = archived ? new Date(V.returnedOn) : new Date();
   const rawDaysElapsed = daysBetween(C.start, now);
   const daysElapsed = Math.max(0, rawDaysElapsed);
   const totalDays = daysBetween(C.start, C.end);
   const timeProgress = Math.min(100, Math.max(0, (daysElapsed / totalDays) * 100));
-  const archived = isArchived(V);
   const contractEnded = now > C.end || archived;
   const notStarted = rawDaysElapsed < 0;
 
@@ -416,7 +430,7 @@ function render() {
   const todayStr = localISODate(now);
 
   let bannerHtml = '';
-  if (archived) { bannerHtml = `<div class="banner banner-done">📦 Rendu le ${fmtDate(new Date(V.returnedOn))} — archivé. Relevés conservés ; dernier relevé ${latest ? `${fmtNum(currentKm)} km` : 'aucun'}.</div>`; }
+  if (archived) { bannerHtml = `<div class="banner banner-done">📦 Rendu le ${fmtDate(new Date(V.returnedOn))} — archivé. Relevés conservés ; dernier relevé ${latest ? `${fmtNum(currentKm)} km` : 'aucun'}. Chiffres au dernier relevé, hors conditions de restitution anticipée du contrat.</div>`; }
   else if (notStarted) { const du = Math.abs(rawDaysElapsed); bannerHtml = `<div class="banner banner-info">Contrat démarre dans ${du} jour${du > 1 ? 's' : ''}</div>`; }
   else if (contractEnded) { bannerHtml = `<div class="banner banner-done">Contrat terminé — ${fmtNum(currentKm)} km parcourus sur ${fmtNum(C.totalKm)} autorisés</div>`; }
   // Tous les chiffres sont datés du dernier relevé : le dire, coût au km ou non.
@@ -576,7 +590,7 @@ function render() {
         <div class="entry-list">${[...sorted].reverse().map(e=>{
           const d=new Date(e.date);const dfs=Math.min(totalDays,Math.max(0,daysBetween(C.start,d)));const exp=Math.round(C.kmPerDay*dfs);const diff=e.km-exp;
           const isEditing = editingId!==null && String(editingId)===String(e.id);
-          return`<div class="entry"><div class="entry-date">${isEditing?`<input class="edit-input" type="date" id="editDateInput" value="${e.date}" style="width:100%;max-width:150px">`:fmtDate(d)}</div><div class="entry-vals"><div class="entry-km">${isEditing?`<input class="edit-input" type="text" inputmode="numeric" pattern="[0-9]*" id="editInput" value="${esc(String(editKmVal))}" onkeydown="if(event.key==='Enter')saveEdit('${e.id}')">`:`${fmtNum(e.km)} km`}</div><div class="entry-delta" style="color:${diff>0?'var(--danger)':'var(--success)'}">${diff>0?'+':''}${fmtNum(diff)} km</div></div><div class="entry-actions">${isEditing?`<button onclick="saveEdit('${e.id}')" aria-label="Valider">✓</button><button onclick="cancelEdit()" aria-label="Annuler">✕</button>`:`<button onclick="startEdit('${e.id}',${e.km},'${e.date}')" aria-label="Modifier le relevé">✎</button><button class="del" onclick="deleteEntry('${e.id}')" aria-label="Supprimer le relevé">✕</button>`}</div></div>`;
+          return`<div class="entry"><div class="entry-date">${isEditing?`<input class="edit-input" type="date" id="editDateInput" value="${e.date}" style="width:100%;max-width:150px">`:fmtDate(d)}</div><div class="entry-vals"><div class="entry-km">${isEditing?`<input class="edit-input" type="text" inputmode="numeric" pattern="[0-9]*" id="editInput" value="${esc(String(editKmVal))}" onkeydown="if(event.key==='Enter')saveEdit('${e.id}')">`:`${fmtNum(e.km)} km`}</div><div class="entry-delta" style="color:${diff>0?'var(--danger)':'var(--success)'}">${diff>0?'+':''}${fmtNum(diff)} km</div></div><div class="entry-actions">${archived?'':isEditing?`<button onclick="saveEdit('${e.id}')" aria-label="Valider">✓</button><button onclick="cancelEdit()" aria-label="Annuler">✕</button>`:`<button onclick="startEdit('${e.id}',${e.km},'${e.date}')" aria-label="Modifier le relevé">✎</button><button class="del" onclick="deleteEntry('${e.id}')" aria-label="Supprimer le relevé">✕</button>`}</div></div>`;
         }).join('')}</div>`}
     </div>
     <div class="footer">Pock · ${pockStorageLabel()}</div>
@@ -651,11 +665,18 @@ function saveVehicleEdit() {
 
 function archiveVehicle(id) {
   const v = vehicles.find(x => x.id === id); if (!v) return;
-  const d = prompt(`Date de restitution de « ${v.name} » (AAAA-MM-JJ) :\nLe véhicule passe dans « Rendus », relevés conservés.`, localISODate(new Date()));
+  const last = getEntries(v).reduce((m, e) => e.date > m ? e.date : m, "");
+  const d = prompt(`Date de restitution de « ${v.name} » (AAAA-MM-JJ) :\nSaisis d'abord le relevé de restitution : une fois rendu, plus de saisie.\nLe véhicule passe dans « Rendus », relevés conservés.`, localISODate(new Date()));
   if (d === null) return;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.trim()) || isNaN(new Date(d.trim()))) { alert("Date invalide (ex. 2026-12-21)."); return; }
-  v.returnedOn = d.trim();
-  saveVehicles();
+  const r = d.trim();
+  if (!isISODate(r)) { alert("Date invalide (ex. 2026-12-21)."); return; }
+  if (r < v.startDate) { alert(`La restitution ne peut pas précéder le début du contrat (${fmtDate(new Date(v.startDate))}).`); return; }
+  if (last && r < last) { alert(`La restitution ne peut pas précéder le dernier relevé (${fmtDate(new Date(last))}).`); return; }
+  v.returnedOn = r;
+  if (!saveVehicles()) { render(); return; }
+  // Le véhicule rendu n'est plus celui qu'on suit : passer au premier en cours.
+  const next = vehicles.find(x => !isArchived(x));
+  if (next && activeId === id) { activeId = next.id; localStorage.setItem(ACTIVE_KEY, activeId); }
   render();
 }
 function unarchiveVehicle(id) {
@@ -664,13 +685,24 @@ function unarchiveVehicle(id) {
   saveVehicles();
   render();
 }
+// Suppression = définitive, et propagée par la sync aux autres appareils :
+// avec des relevés, il faut retaper le nom du véhicule (panel 2026-12-21).
 function deleteVehicle(id) {
-  if (!confirm("Supprimer ce véhicule et tous ses relevés ?")) return;
-  vehicles = vehicles.filter(v => v.id !== id);
+  const v = vehicles.find(x => x.id === id); if (!v) return;
+  const n = getEntries(v).length;
+  const where = pockSyncConfig() ? "sur cet appareil ET sur tous les appareils synchronisés" : "sur cet appareil";
+  if (n === 0) {
+    if (!confirm(`Supprimer « ${v.name} » ${where} ?`)) return;
+  } else {
+    const typed = prompt(`Supprimer « ${v.name} » et ses ${n} relevé${n > 1 ? "s" : ""} ${where} ?\nC'est définitif. Pour confirmer, tape le nom du véhicule :`, "");
+    if (typed === null) return;
+    if (typed.trim() !== String(v.name).trim()) { alert("Nom différent : rien n'a été supprimé."); return; }
+  }
+  vehicles = vehicles.filter(x => x.id !== id);
+  if (!saveVehicles()) { render(); return; }
   localStorage.removeItem("pock-km-" + id);
   delete entriesCache[id];
-  saveVehicles();
-  activeId = vehicles[0]?.id || "";
+  activeId = (vehicles.find(x => !isArchived(x)) || vehicles[0])?.id || "";
   localStorage.setItem(ACTIVE_KEY, activeId);
   render();
 }
@@ -716,7 +748,7 @@ function addEntry() {
 
   existing.push({ id: genId(), date, km });
   existing.sort((a, b) => a.date.localeCompare(b.date));
-  setEntries(V, existing);
+  if (!setEntries(V, existing)) { render(); return; }
   // Clear input after successful add
   const inputKm = document.getElementById("inputKm");
   if (inputKm) inputKm.value = "";

@@ -34,13 +34,14 @@ def num(txt):
     return int(m.group()) if m else None
 
 
-def open_app(browser, veh, entries, now=NOW):
+def open_app(browser, veh, entries, now=NOW, answers=None):
     ctx = browser.new_context(timezone_id="Europe/Paris", locale="fr-FR")
     pg = ctx.new_page()
     pg.clock.set_fixed_time(now)
     dialogs = []
     # prompt() : accepté avec sa valeur proposée (accept() nu rend une chaîne vide)
-    pg.on("dialog", lambda d: (dialogs.append(d.message), d.accept(d.default_value) if d.type == "prompt" else d.accept()))
+    # answers : réponses imposées aux prompt() suivants, dans l'ordre.
+    pg.on("dialog", lambda d: (dialogs.append(d.message), d.accept(answers.pop(0) if answers else d.default_value) if d.type == "prompt" else d.accept()))
     pg.goto(f"file://{repo}/suivi-km-loa.html")
     pg.evaluate("""([v, e]) => {
         localStorage.setItem('pock-km-vehicles', JSON.stringify(v));
@@ -194,6 +195,7 @@ with sync_playwright() as p:
     vs = pg.evaluate("JSON.parse(localStorage.getItem('pock-km-vehicles'))")
     check("15a date de restitution = jour proposé par défaut", vs[0].get("returnedOn") == "2026-12-21", vs[0])
     check("15b relevés conservés", len(stored(pg)) == 2, stored(pg))
+    pg.evaluate("switchVehicle('t1')")  # l'archivage bascule sur le véhicule en cours (cas 16)
     body = pg.inner_text("#app").replace("\u202f", " ").replace("\xa0", " ")
     check("15c bandeau « Rendu le 21 déc. 2026 — archivé »", "Rendu le 21 déc. 2026" in body and "30 123 km" in body, body[:300])
     check("15d plus de saisie ni de coût projeté", pg.locator("#inputKm").count() == 0 and "Projeté fin de contrat" not in body, body[:300])
@@ -202,6 +204,42 @@ with sync_playwright() as p:
     pg.get_by_role("button", name="Désarchiver").click()
     vs = pg.evaluate("JSON.parse(localStorage.getItem('pock-km-vehicles'))")
     check("15f désarchiver retire la date, saisie revenue", "returnedOn" not in vs[0] and pg.locator("#inputKm").count() == 1, vs[0])
+
+    # 16. Panel du 2026-12-21 : archivé cohérent, suppression confirmée par le nom.
+    answers = []
+    pg, dialogs = open_app(b, two, ents, now="2026-12-21T12:00:00+01:00", answers=answers)
+    answers[:] = ["2026-06-01"]  # avant le dernier relevé (2026-12-20)
+    pg.evaluate("archiveVehicle('t1')")
+    vs = pg.evaluate("JSON.parse(localStorage.getItem('pock-km-vehicles'))")
+    check("16a restitution avant le dernier relevé refusée", "returnedOn" not in vs[0] and any("dernier relevé" in m for m in dialogs), dialogs[-1:])
+    answers[:] = ["2023-01-01"]  # avant le début du contrat
+    pg.evaluate("archiveVehicle('t1')")
+    vs = pg.evaluate("JSON.parse(localStorage.getItem('pock-km-vehicles'))")
+    check("16b restitution avant le début du contrat refusée", "returnedOn" not in vs[0] and any("début du contrat" in m for m in dialogs), dialogs[-1:])
+    answers[:] = ["2026-12-20"]
+    pg.evaluate("archiveVehicle('t1')")
+    check("16c le prompt d'archivage rappelle le relevé de restitution", any("relevé de restitution" in m for m in dialogs), dialogs[-1:])
+    check("16d après archivage : bascule sur le véhicule en cours", pg.evaluate("activeId") == "t2", pg.evaluate("activeId"))
+    pg.evaluate("switchVehicle('t1')")
+    body = pg.inner_text("#app").replace("\u202f", " ").replace("\xa0", " ")
+    check("16e bandeau : hors conditions de restitution anticipée", "restitution anticipée" in body, body[:300])
+    check("16f relevés en lecture seule (ni ✎ ni ✕)", pg.locator("[aria-label='Modifier le relevé'], [aria-label='Supprimer le relevé']").count() == 0,
+          pg.locator("[aria-label='Modifier le relevé']").count())
+    # Temps arrêté à la restitution : le même jour rendu, vu 6 mois plus tard, ne bouge pas.
+    t_now = pg.inner_text("#app")
+    pg.clock.set_fixed_time("2027-06-21T12:00:00+02:00"); pg.evaluate("render()")
+    check("16g temps arrêté à la restitution (rien ne change 6 mois après)", pg.inner_text("#app") == t_now, "écran différent")
+    # Suppression : nom mal tapé ⇒ rien supprimé ; bon nom ⇒ supprimé, bascule sur l'autre.
+    answers[:] = ["voiture x"]
+    pg.evaluate("deleteVehicle('t1')")
+    n_v = len(pg.evaluate("JSON.parse(localStorage.getItem('pock-km-vehicles'))"))
+    check("16h suppression : nom différent ⇒ rien supprimé", n_v == 2 and len(stored(pg)) == 2, n_v)
+    check("16i la confirmation donne le nombre de relevés", any("2 relevés" in m for m in dialogs), dialogs[-2:])
+    answers[:] = ["Voiture"]
+    pg.evaluate("deleteVehicle('t1')")
+    vs = pg.evaluate("JSON.parse(localStorage.getItem('pock-km-vehicles'))")
+    check("16j bon nom ⇒ supprimé, relevés retirés, bascule sur l'autre",
+          [v["id"] for v in vs] == ["t2"] and pg.evaluate("localStorage.getItem('pock-km-t1')") is None and pg.evaluate("activeId") == "t2", vs)
 
     # 14 (2026-12-15, « très long à s'ouvrir ») : le graphique à la largeur du cadre
     # (#80) dessinait la page 2 fois à chaque ouverture, et chaque date/nombre
