@@ -18,7 +18,7 @@ function esc(s) {
 // blanche de caractères, pas de format : les dates de covoiturage sont en
 // « 08/10/2026 », celles du km en ISO — seuls guillemets, parenthèses, ; < > &
 // \ ` = sont exclus.
-const POCK_SAFE_FIELDS = { id: 1, color: 1, bg: 1, date: 1, startDate: 1 };
+const POCK_SAFE_FIELDS = { id: 1, color: 1, bg: 1, date: 1, startDate: 1, returnedOn: 1 };
 const POCK_SAFE_RE = /^[A-Za-z0-9 _#.\/:+-]{0,64}$/;
 // Champs numériques interpolés bruts (km-loa : km, durée, km/an, coût ;
 // hta : sys/dia/pouls, horodatage) : nombre fini, ou chaîne numérique (anciens
@@ -435,7 +435,7 @@ function pockSyncMerge3(b, l, r, both) {
 // élément — deux saisies concurrentes sont toutes deux gardées, une
 // suppression d'un côté s'applique si l'autre n'a pas modifié l'élément.
 // Sinon (réglage scalaire) le serveur l'emporte.
-function pockSyncMergeLists(b, l, r) {
+function pockSyncMergeLists(b, l, r, nullIfNotList) {
   const byId = s => {
     let a;
     try { a = JSON.parse(s === undefined ? '[]' : s); } catch (_) { return null; }
@@ -443,7 +443,7 @@ function pockSyncMergeLists(b, l, r) {
     return new Map(a.map(x => [String(x.id), JSON.stringify(x)]));
   };
   const mb = byId(b), ml = byId(l), mr = byId(r);
-  if (!mb || !ml || !mr) return r;
+  if (!mb || !ml || !mr) return nullIfNotList ? null : r;
   const out = [];
   new Set([...ml.keys(), ...mr.keys()]).forEach(id => {
     const v = pockSyncMerge3(mb.get(id), ml.get(id), mr.get(id));
@@ -512,13 +512,36 @@ function pockSyncMarkDirty(app) {
 // Hook every localStorage write so any save path in any app marks its
 // group dirty — no per-app wiring, new save sites are covered for free.
 // Guard on `this` so sessionStorage is untouched.
+//
+// Page périmée (panel 2026-12-21) : une fusion de sync réécrit localStorage
+// mais la page garde sa copie en mémoire tant qu'elle n'a pas rechargé
+// (rechargement en fin de boucle, sauté s'il a eu lieu il y a < 10 s). Une
+// sauvegarde qui réécrit la liste entière effaçait alors le relevé reçu, et la
+// sync poussait cette suppression. Pour chaque clé qu'une fusion a changée, on
+// retient ce que la page pouvait avoir en mémoire (`pockSyncPageView`) ; une
+// écriture de la page sur cette clé est fusionnée à 3 voies avec le stocké
+// (listes à `id` : élément par élément ; réglage scalaire : l'écriture gagne).
+const pockSyncPageView = {};
+
+function pockSyncMergeWrite(view, written, stored) {
+  return pockSyncMerge3(view, written, stored, (b, l, r) => {
+    const m = pockSyncMergeLists(b, l, r, true);
+    return m === null ? l : m;
+  });
+}
+
 (function () {
   const origSet = Storage.prototype.setItem;
   const origRemove = Storage.prototype.removeItem;
   Storage.prototype.setItem = function (k, v) {
-    origSet.call(this, k, v);
+    k = String(k);
+    const mine = this === window.localStorage && !pockSyncApplying;
+    const stale = mine && Object.prototype.hasOwnProperty.call(pockSyncPageView, k);
+    const stored = stale ? this.getItem(k) : null;
+    origSet.call(this, k, stale && stored !== null ? pockSyncMergeWrite(pockSyncPageView[k], String(v), stored) : v);
+    if (stale) pockSyncPageView[k] = String(v); // la page détient maintenant ce qu'elle a écrit
     if (this === window.localStorage) {
-      const app = pockSyncAppFor(String(k));
+      const app = pockSyncAppFor(k);
       if (app) pockSyncMarkDirty(app);
     }
   };
@@ -543,14 +566,24 @@ function pockSyncUnsafe(app, data) {
   return false;
 }
 
+// Écrire d'abord, supprimer ensuite : une écriture refusée (quota) lève avant
+// tout effacement — l'état de sync n'est pas enregistré, le cycle suivant
+// refusionne depuis des données intactes (panel 2026-12-21).
 function pockSyncApply(app, data) {
   const current = pockSyncCollect(app);
   if (pockSyncSame(current, data) || pockSyncUnsafe(app, data)) return false;
+  const keep = k => typeof data[k] === 'string' && pockSyncAppFor(k) === app;
   pockSyncApplying = true;
   try {
-    Object.keys(current).forEach(k => localStorage.removeItem(k));
     Object.keys(data).forEach(k => {
-      if (typeof data[k] === 'string' && pockSyncAppFor(k) === app) localStorage.setItem(k, data[k]);
+      if (!keep(k) || current[k] === data[k]) return;
+      if (!Object.prototype.hasOwnProperty.call(pockSyncPageView, k)) pockSyncPageView[k] = current[k];
+      localStorage.setItem(k, data[k]);
+    });
+    Object.keys(current).forEach(k => {
+      if (keep(k)) return;
+      if (!Object.prototype.hasOwnProperty.call(pockSyncPageView, k)) pockSyncPageView[k] = current[k];
+      localStorage.removeItem(k);
     });
   } finally {
     pockSyncApplying = false;
@@ -711,10 +744,15 @@ function pockImportFromJSON(json, mode) {
   if (mode === 'replace') {
     pockListKeys().forEach(k => { if (!POCK_DEVICE_LOCAL[k]) localStorage.removeItem(k); });
   }
+  // Fusion : une liste à `id` déjà présente est fusionnée élément par élément
+  // (le fichier gagne sur un même id, ce qu'il n'a pas est gardé) ; avant le
+  // 2026-12-21 la clé était remplacée et un relevé absent du fichier effacé.
   let count = 0;
   Object.entries(obj.data).forEach(([k, v]) => {
     if (typeof k === 'string' && k.startsWith(POCK_PREFIX) && !POCK_DEVICE_LOCAL[k] && typeof v === 'string') {
-      localStorage.setItem(k, v);
+      const cur = mode === 'merge' ? localStorage.getItem(k) : null;
+      const merged = cur === null ? null : pockSyncMergeLists(undefined, cur, v, true);
+      localStorage.setItem(k, merged === null ? v : merged);
       count++;
     }
   });

@@ -48,6 +48,14 @@ not block. `.github/workflows/tests.yml` runs `sync/tests` and the pre-push benc
   being edited), and a push that failed offline shows the « Pas encore
   synchronisé » banner, then goes out when the network returns. Run it with
   `sync-conflict.py`.
+- `data-loss.py` — no data lost (km panel 2026-12-21): a page left open after a
+  sync merge (reload skipped) saves without erasing the entry received from the
+  other device, nor pushing that deletion; a write refused by a full quota is
+  reported and not shown as saved; a sync merge failing halfway erases nothing;
+  an invalid `returnedOn` still renders, a dangerous one is refused on import;
+  import « merge » merges lists by `id`. Positive controls: scalar setting
+  written as is, import « replace » replaces. Run it after touching the sync,
+  import or storage code of `common.js` or `suivi-km-loa.html`.
 - `contrast.py` — WCAG AA contrast of every app, **light and dark**, empty and
   populated with fictitious fixtures, plus a `color-scheme` pin (without it Chrome
   draws the date picker, selects and checkboxes light on a dark page). Single-engine

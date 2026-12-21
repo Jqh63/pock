@@ -233,10 +233,22 @@ let editDateVal = "";
 // .card et .chart-wrap ; la correction après rendu reste en filet.
 let chartW = Math.max(300, Math.min(700, Math.min(window.innerWidth || 700, 640) - 58));
 
-function saveVehicles() { localStorage.setItem(VEHICLES_KEY, JSON.stringify(vehicles)); }
-// Véhicule rendu = returnedOn (AAAA-MM-JJ) : archivé, relevés conservés,
-// lecture seule (plus de saisie), supprimable à la main plus tard.
-function isArchived(v) { return !!(v && v.returnedOn); }
+// Écriture refusée (quota plein, navigation privée) : le dire, au lieu de
+// laisser l'écran montrer comme enregistré ce qui ne l'est pas (panel 2026-12-21).
+function storeOrWarn(key, value) {
+  try { localStorage.setItem(key, value); return true; }
+  catch (_) { alert("Impossible d'enregistrer sur cet appareil (stockage plein ?). Rien n'a été modifié."); return false; }
+}
+function saveVehicles() {
+  if (storeOrWarn(VEHICLES_KEY, JSON.stringify(vehicles))) return true;
+  vehicles = pockLoadList(VEHICLES_KEY, vehicles); // modif en mémoire annulée
+  return false;
+}
+// Véhicule rendu = returnedOn (AAAA-MM-JJ valide) : archivé, relevés conservés,
+// lecture seule (plus de saisie), supprimable à la main plus tard. Valeur
+// invalide reçue par sync ou import ⇒ traité comme en cours (la page plantait).
+function isISODate(s) { return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(s)); }
+function isArchived(v) { return !!v && isISODate(v.returnedOn); }
 function getVehicle() { return vehicles.find(v => v.id === activeId) || vehicles[0] || null; }
 
 function vehicleMeta(v) {
@@ -256,10 +268,10 @@ function getEntries(v) {
   return entriesCache[v.id];
 }
 function setEntries(v, data) {
-  if (!v) return;
-  const key = "pock-km-" + v.id;
+  if (!v) return false;
+  if (!storeOrWarn("pock-km-" + v.id, JSON.stringify(data))) { delete entriesCache[v.id]; return false; }
   entriesCache[v.id] = data;
-  localStorage.setItem(key, JSON.stringify(data));
+  return true;
 }
 
 // Saisie numérique tolérante aux séparateurs de milliers (« 12 345 », « 12.345 »)
@@ -716,7 +728,7 @@ function addEntry() {
 
   existing.push({ id: genId(), date, km });
   existing.sort((a, b) => a.date.localeCompare(b.date));
-  setEntries(V, existing);
+  if (!setEntries(V, existing)) { render(); return; }
   // Clear input after successful add
   const inputKm = document.getElementById("inputKm");
   if (inputKm) inputKm.value = "";
