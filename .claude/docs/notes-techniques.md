@@ -89,7 +89,7 @@ CLAUDE.md               ← Router instructions IA (ce fichier)
 
 ## Clés localStorage
 
-- `pock-km-vehicles` — configs véhicules : `[{id, name, color, startDate, durationMonths, kmPerYear, excessCostPerKm}]`
+- `pock-km-vehicles` — configs véhicules : `[{id, name, color, startDate, durationMonths, kmPerYear, excessCostPerKm, kmTotal?, startKm?, returnedOn?}]` — `kmTotal` : forfait donné au total (prime sur `kmPerYear`, dérivé) ; `startKm` : compteur à la livraison, retranché des relevés
 - `pock-km-[vehicleId]` — relevés km par véhicule : `[{id, date, km}]` — les `id` sont désormais générés par `genId()` (timestamp base36 + random)
 - `pock-km-active` — id du dernier véhicule sélectionné
 - `pock-covoit-history` — historique covoiturage (20 derniers calculs)
