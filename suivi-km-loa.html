@@ -121,8 +121,6 @@
   .legend span { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text2); }
   .legend-dot { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
 
-  .entries-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
-  .entries-head .card-title { margin-bottom: 0; }
   .btn { border: none; border-radius: 8px; padding: 7px 16px; font-size: 12px; font-weight: 600; font-family: var(--font-sans); cursor: pointer; transition: opacity .15s; }
   .btn:hover { opacity: .85; }
   .btn-accent { background: var(--accent); color: var(--on-accent); }
@@ -177,7 +175,6 @@
 
   .card, .kpi { animation: pockFadeIn .3s ease both; }
   .kpi:nth-child(2) { animation-delay: .04s; }
-  .kpi:nth-child(3) { animation-delay: .08s; }
 
   /* Dark mode auto — base via common.css ; ici accent + états success/danger
      (pastels → teintes sombres) + classes à couleurs en dur. */
@@ -249,7 +246,6 @@ let showAllEntries = false;
 const ENTRIES_SHOWN = 5;            // relevés affichés avant « Voir les N relevés »
 let editingId = null;
 let editKmVal = "";
-let editDateVal = "";
 // Largeur du graphique = largeur réelle de son cadre (mesurée après rendu) :
 // un viewBox fixe de 700 réduit à ~330 px sur téléphone rendait les libellés
 // à ~6 px. Le viewBox suit l'écran, les tailles de police restent en px réels.
@@ -617,7 +613,7 @@ function render() {
         <div class="entry-list">${[...sorted].reverse().slice(0, showAllEntries ? undefined : ENTRIES_SHOWN).map(e=>{
           const d=new Date(e.date);const dfs=Math.min(totalDays,Math.max(0,daysBetween(C.start,d)));const exp=Math.round(C.kmPerDay*dfs);const diff=drivenKm(V,e.km)-exp;
           const isEditing = editingId!==null && String(editingId)===String(e.id);
-          return`<div class="entry${isEditing?' editing':''}"><div class="entry-date">${isEditing?`<input class="edit-input" type="date" id="editDateInput" value="${e.date}" style="width:100%;max-width:150px">`:fmtDate(d)}</div><div class="entry-vals"><div class="entry-km">${isEditing?`<input class="edit-input" type="text" inputmode="numeric" pattern="[0-9]*" id="editInput" value="${esc(String(editKmVal))}" onkeydown="if(event.key==='Enter')saveEdit('${e.id}')">`:`${fmtNum(e.km)} km`}</div><div class="entry-delta" style="color:${diff>0?'var(--danger)':'var(--success)'}">${diff>0?'+':''}${fmtNum(diff)} km</div></div><div class="entry-actions">${archived?'':isEditing?`<button onclick="saveEdit('${e.id}')" aria-label="Valider">✓</button><button onclick="cancelEdit()" aria-label="Annuler">✕</button>`:`<button onclick="startEdit('${e.id}',${e.km},'${e.date}')" aria-label="Modifier le relevé du ${fmtDate(d)}">✎</button><button class="del" onclick="deleteEntry('${e.id}')" aria-label="Supprimer le relevé du ${fmtDate(d)}">✕</button>`}</div></div>`;
+          return`<div class="entry${isEditing?' editing':''}"><div class="entry-date">${isEditing?`<input class="edit-input" type="date" id="editDateInput" value="${e.date}" style="width:100%;max-width:150px">`:fmtDate(d)}</div><div class="entry-vals"><div class="entry-km">${isEditing?`<input class="edit-input" type="text" inputmode="numeric" pattern="[0-9]*" id="editInput" value="${esc(String(editKmVal))}" onkeydown="if(event.key==='Enter')saveEdit('${e.id}')">`:`${fmtNum(e.km)} km`}</div><div class="entry-delta" style="color:${diff>0?'var(--danger)':'var(--success)'}">${diff>0?'+':''}${fmtNum(diff)} km</div></div><div class="entry-actions">${archived?'':isEditing?`<button onclick="saveEdit('${e.id}')" aria-label="Valider">✓</button><button onclick="cancelEdit()" aria-label="Annuler">✕</button>`:`<button onclick="startEdit('${e.id}',${e.km})" aria-label="Modifier le relevé du ${fmtDate(d)}">✎</button><button class="del" onclick="deleteEntry('${e.id}')" aria-label="Supprimer le relevé du ${fmtDate(d)}">✕</button>`}</div></div>`;
         }).join('')}</div>${sorted.length > ENTRIES_SHOWN ? `<button class="btn-outline entries-more" onclick="showAllEntries=!showAllEntries;render()">${showAllEntries ? 'Voir moins' : `Voir les ${sorted.length} relevés`}</button>` : ''}`}
     </div>
     ${editingVehicle ? vehicleFormHtml(V) : `<div class="card manage">
@@ -865,7 +861,7 @@ function deleteEntry(id) {
 // Édition : ✓ valide, ✕ annule (comme dans Tension) — la suppression n'est pas proposée pendant l'édition
 // (un ✕ « annuler » réflexe ouvrait la confirmation de suppression).
 function cancelEdit() { editingId = null; render(); }
-function startEdit(id, km, date) { editingId = id; editKmVal = km; editDateVal = date; render(); const el = document.getElementById("editInput"); if (el) el.focus(); }
+function startEdit(id, km) { editingId = id; editKmVal = km; render(); const el = document.getElementById("editInput"); if (el) el.focus(); }
 function saveEdit(id) {
   const el = document.getElementById("editInput"); if (!el) return;
   const km = parseIntInput(el.value);
