@@ -155,7 +155,7 @@ with sync_playwright() as p:
     # 12. Revue du 2026-12-15 : ✕ annule l'édition, graphique lisible sur téléphone,
     #     libellés reliés, pied de page qui suit la sync.
     pg, dialogs = open_app(b, vehicle("2025-01-15"), [{"id": "a", "date": "2025-06-01", "km": 5200}])
-    pg.click("button[aria-label='Modifier le relevé']"); pg.fill("#editInput", "9999")
+    pg.click("button[aria-label^='Modifier le relevé']"); pg.fill("#editInput", "9999")
     pg.click("button[aria-label='Annuler']")
     check("12a ✕ en édition : annule, relevé intact, aucune confirmation",
           stored(pg) == [{"id": "a", "date": "2025-06-01", "km": 5200}] and not dialogs, (stored(pg), dialogs))
@@ -223,8 +223,8 @@ with sync_playwright() as p:
     pg.evaluate("switchVehicle('t1')")
     body = pg.inner_text("#app").replace("\u202f", " ").replace("\xa0", " ")
     check("16e bandeau : hors conditions de restitution anticipée", "restitution anticipée" in body, body[:300])
-    check("16f relevés en lecture seule (ni ✎ ni ✕)", pg.locator("[aria-label='Modifier le relevé'], [aria-label='Supprimer le relevé']").count() == 0,
-          pg.locator("[aria-label='Modifier le relevé']").count())
+    check("16f relevés en lecture seule (ni ✎ ni ✕)", pg.locator("[aria-label^='Modifier le relevé'], [aria-label^='Supprimer le relevé']").count() == 0,
+          pg.locator("[aria-label^='Modifier le relevé']").count())
     # Temps arrêté à la restitution : le même jour rendu, vu 6 mois plus tard, ne bouge pas.
     t_now = pg.inner_text("#app")
     pg.clock.set_fixed_time("2027-06-21T12:00:00+02:00"); pg.evaluate("render()")
@@ -261,7 +261,7 @@ with sync_playwright() as p:
     pg.clock.set_fixed_time("2027-03-01T12:00:00+01:00"); pg.reload()
     pg.fill("#inputKm", "2014"); pg.click(".qa-btn")
     check("17f relevé 2 014 ⇒ 2 000 parcourus, même écart en liste",
-          "2 000 parcourus" in txt() and num(pg.locator(".hero-delta-value").inner_text()) == num(pg.locator(".entry-delta").first.inner_text()), txt()[:600])
+          "2 000 parcourus" in txt() and num(pg.locator(".hero-delta-value").inner_text()) == abs(num(pg.locator(".entry-delta").first.inner_text())), txt()[:600])
     pg.get_by_role("button", name="Modifier le véhicule").click()
     check("17g réouverture : total, 30000, 14 et rouge repris",
           (pg.input_value("#vKmMode"), pg.input_value("#vKmYear"), pg.input_value("#vStartKm"),
@@ -296,12 +296,13 @@ with sync_playwright() as p:
     check("18c 320 px : date de saisie entière (≥ 160 px), aucun débordement", w[0] >= 160 and w[1] <= 0, w)
     n5 = pg.locator(".entry").count(); pg.get_by_role("button", name="Voir les 8 relevés").click()
     check("18d 5 relevés puis les 8 à la demande", (n5, pg.locator(".entry").count()) == (5, 8), n5)
-    pg.locator("[aria-label='Modifier le relevé']").first.click()
+    pg.locator("[aria-label^='Modifier le relevé']").first.click()
     g = pg.evaluate("""() => { const r = s => document.querySelector(s).getBoundingClientRect(), d = r('#editDateInput'), k = r('#editInput');
         return [d.width, d.right <= k.left || d.bottom <= k.top, document.documentElement.scrollWidth - innerWidth]; }""")
     check("18e 320 px : édition d'un relevé, date entière, sans chevauchement", g[0] >= 130 and g[1] and g[2] <= 0, g)
     pg.click("button[aria-label='Annuler']")
-    pg.get_by_role("button", name="Modifier le véhicule").click()
+    pg.evaluate("""() => { const e = [...document.querySelectorAll('.manage button')][0]; window.scrollTo(0, e.getBoundingClientRect().top + scrollY - 2); }""")
+    pg.evaluate("document.querySelector('.manage button').click()")
     vis = pg.evaluate("(() => { const r = document.getElementById('vName').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()")
     check("18f « Modifier » : le formulaire s'ouvre à l'écran", vis, vis)
     pg.get_by_role("button", name="Annuler").click()
@@ -313,6 +314,53 @@ with sync_playwright() as p:
     check("18j véhicule actif inconnu : un véhicule en cours, pas un rendu", "Voiture" in pg.inner_text(".vehicle"), pg.inner_text(".vehicle"))
     pg, _ = open_app(b, scenic, [{"id": "a", "date": "2026-12-21", "km": 0}], now="2026-12-21T22:00:00+01:00")
     check("18k véhicule neuf : pas de graphique vide ni de coût à 0 €", pg.locator(".chart-wrap").count() == 0 and "disponible après 30 jours" in pg.inner_text(".cost-card"), pg.inner_text(".cost-card"))
+
+    # 19 (2026-12-21, panel de la refonte) : chiffres cohérents aux bornes, saisie
+    #    jamais effacée ni perdue de vue, « Réinitialiser » confirmé par le nom.
+    low = lambda pg: pg.inner_text("#app").replace("\u202f", " ").replace("\xa0", " ").lower()
+    NOW2 = "2026-12-21T12:00:00+01:00"
+    pg, _ = open_app(b, vehicle("2023-12-31", months=36), [{"id": "a", "date": "2026-12-21", "km": 29000}], now=NOW2)
+    t = low(pg)
+    check("19a dernier mois : « reste à rouler 1 000 », pas un rythme mensuel", "reste à rouler" in t and "km/mois" not in t, t[:700])
+    pg, _ = open_app(b, vehicle("2024-06-01", months=36), [{"id": "a", "date": "2026-12-01", "km": 29880}], now=NOW2)
+    check("19b 120 km restants : 99,6 %, pas 100 %", "99,6 %" in low(pg) and "120 km restants" in low(pg), low(pg)[:700])
+    pg, _ = open_app(b, vehicle("2027-02-01", months=36), [], now=NOW2)
+    check("19c contrat pas commencé : 36 mois restants sur 36", "36 mois restants sur 36" in low(pg), low(pg)[:500])
+    pg, _ = open_app(b, vehicle("2025-12-31"), many, now=NOW2)
+    pg.fill("#inputKm", "28000"); pg.click(".entries-more")
+    check("19d déplier la liste garde le compteur en cours de saisie", pg.input_value("#inputKm") == "28000", pg.input_value("#inputKm"))
+    pg.reload(); pg.fill("#inputDate", "2026-01-15"); pg.fill("#inputKm", "21000"); pg.click(".qa-btn")
+    check("19e relevé ancien ajouté : visible dans la liste, champs remis à neuf",
+          "15 janv. 2026" in low(pg) and pg.input_value("#inputKm") == "" and pg.input_value("#inputDate") == "2026-12-21", low(pg)[-900:])
+    pg, _ = open_app(b, two, ents, now=NOW2)
+    pg.fill("#inputKm", "777"); pg.locator(".sel-btn", has_text="Autre").click()
+    check("19f changer de véhicule vide la saisie", pg.input_value("#inputKm") == "", pg.input_value("#inputKm"))
+    pg, _ = open_app(b, vehicle("2023-12-05"), ents, now=NOW2)
+    pg.locator("[aria-label^='Modifier le relevé']").first.click()
+    pg.get_by_role("button", name="Archiver (véhicule rendu)").click()
+    check("19g archiver pendant une édition : pas de champ resté ouvert", pg.locator("#editInput").count() == 0, pg.locator("#editInput").count())
+    check("19h véhicule rendu : « rendu », pas « terminé »", "terminé" not in low(pg), low(pg)[:700])
+    pg, _ = open_app(b, [dict(vehicle("2023-12-05")[0], returnedOn="2026-12-01")], [], now=NOW2)
+    check("19i rendu sans relevé : aucune invite à saisir", "saisis ton compteur" not in low(pg), low(pg)[:700])
+    pg, _ = open_app(b, [dict(vehicle("2026-10-01")[0], startKm=14)], [{"id": "a", "date": "2026-12-01", "km": 14}], now=NOW2)
+    check("19j aucun km parcouru après 61 jours : message juste", "aucun km parcouru" in low(pg) and "disponible après" not in low(pg), low(pg)[:900])
+    pg, _ = open_app(b, vehicle("2026-01-01"), [{"id": "a", "date": "2026-12-01", "km": 2000}], now=NOW2)
+    hv = pg.inner_text(".hero-delta-value")
+    check("19k marge sans signe moins", "-" not in hv and "−" not in hv and "de marge" in low(pg), hv)
+    ans = ["autre nom"]; pg, dialogs = open_app(b, vehicle("2023-12-05"), ents, now=NOW2, answers=ans)
+    pg.get_by_role("button", name="Réinitialiser les relevés").click()
+    check("19l réinitialiser : nom différent ⇒ rien supprimé", len(stored(pg)) == 2 and any("définitif" in d for d in dialogs), dialogs)
+    ans[:] = ["Voiture"]; pg.get_by_role("button", name="Réinitialiser les relevés").click()
+    check("19m réinitialiser : bon nom ⇒ relevés vidés, véhicule gardé", stored(pg) == [] and "Voiture" in pg.inner_text(".vehicle"), stored(pg))
+    # Non couverts par le cas 18 (mutations du panel).
+    pg, _ = open_app(b, vehicle("2023-01-01", months=24), [{"id": "a", "date": "2024-06-01", "km": 25000}, {"id": "b", "date": "2025-01-03", "km": 26000}], now=NOW2)
+    check("19n contrat fini : pas de projection au graphique", "projeté" not in low(pg), low(pg)[-900:])
+    pg, _ = open_app(b, vehicle("2025-01-01"), [{"id": "a", "date": "2026-11-01", "km": 32000}], now=NOW2)
+    check("19o forfait dépassé avant la fin : coût actuel affiché", "actuel" in pg.inner_text(".cost-grid").lower(), pg.inner_text(".cost-grid"))
+    check("19p sélecteur : compteur du dernier relevé", "32 000 km" in pg.inner_text(".sel-btn").replace("\u202f", " "), pg.inner_text(".sel-btn"))
+    pg, _ = open_app(b, [two[1]] + vehicle("2025-12-31"), many, now=NOW2)
+    pg.click(".entries-more"); pg.locator(".sel-btn").first.click(); pg.locator(".sel-btn", has_text="Voiture").click()
+    check("19q liste repliée au changement de véhicule", pg.locator(".entry").count() == 5, pg.locator(".entry").count())
 
     # 14 (2026-12-15, « très long à s'ouvrir ») : le graphique à la largeur du cadre
     # (#80) dessinait la page 2 fois à chaque ouverture, et chaque date/nombre
