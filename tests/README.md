@@ -15,7 +15,9 @@ not block. `.github/workflows/tests.yml` runs `sync/tests` and the pre-push benc
 - `km-cases.py` — real use cases of the km tracker (new car, fixed clock,
   Europe/Paris): thousands separator typed, reading just after midnight, no
   reading yet, return reading after contract end, allowance already exceeded,
-  stale reading, small overrun. Checks every widget tells the same story.
+  stale reading, small overrun, returned vehicle (archived: time stopped at the
+  return date, read-only, return date checked, deletion confirmed by typing the
+  name). Checks every widget tells the same story.
   Single-engine. Run it after touching `suivi-km-loa.html`.
 - `hta-cases.py` — real use cases of the blood-pressure app (fixed clock,
   Europe/Paris): a cycle in progress saved by the previous version is read back
