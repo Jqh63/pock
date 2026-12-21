@@ -32,6 +32,9 @@
   .sel-detail { font-size: 11px; color: var(--text3); margin-top: 2px; font-family: var(--font-mono); }
   .sel-add { flex: 0 0 auto; min-width: 44px; display: flex; align-items: center; justify-content: center; padding: 12px; border-radius: 12px; border: 2px dashed var(--border); background: none; cursor: pointer; font-size: 22px; color: var(--text3); transition: all .15s; font-family: var(--font-sans); }
   .sel-add:hover { border-color: var(--accent); color: var(--accent); }
+  /* Véhicule rendu (archivé) : gardé consultable, en retrait dans le sélecteur. */
+  .sel-archived-label { flex-basis: 100%; font-size: 11px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: .04em; margin-top: 2px; }
+  .sel-btn.archived { opacity: .7; border-style: dashed; }
 
   /* Header */
   .header { margin-bottom: 20px; }
@@ -231,6 +234,9 @@ let editDateVal = "";
 let chartW = Math.max(300, Math.min(700, Math.min(window.innerWidth || 700, 640) - 58));
 
 function saveVehicles() { localStorage.setItem(VEHICLES_KEY, JSON.stringify(vehicles)); }
+// Véhicule rendu = returnedOn (AAAA-MM-JJ) : archivé, relevés conservés,
+// lecture seule (plus de saisie), supprimable à la main plus tard.
+function isArchived(v) { return !!(v && v.returnedOn); }
 function getVehicle() { return vehicles.find(v => v.id === activeId) || vehicles[0] || null; }
 
 function vehicleMeta(v) {
@@ -316,7 +322,8 @@ function render() {
   const daysElapsed = Math.max(0, rawDaysElapsed);
   const totalDays = daysBetween(C.start, C.end);
   const timeProgress = Math.min(100, Math.max(0, (daysElapsed / totalDays) * 100));
-  const contractEnded = now > C.end;
+  const archived = isArchived(V);
+  const contractEnded = now > C.end || archived;
   const notStarted = rawDaysElapsed < 0;
 
   const sorted = [...entries].sort((a, b) => a.date.localeCompare(b.date));
@@ -409,22 +416,26 @@ function render() {
   const todayStr = localISODate(now);
 
   let bannerHtml = '';
-  if (notStarted) { const du = Math.abs(rawDaysElapsed); bannerHtml = `<div class="banner banner-info">Contrat démarre dans ${du} jour${du > 1 ? 's' : ''}</div>`; }
+  if (archived) { bannerHtml = `<div class="banner banner-done">📦 Rendu le ${fmtDate(new Date(V.returnedOn))} — archivé. Relevés conservés ; dernier relevé ${latest ? `${fmtNum(currentKm)} km` : 'aucun'}.</div>`; }
+  else if (notStarted) { const du = Math.abs(rawDaysElapsed); bannerHtml = `<div class="banner banner-info">Contrat démarre dans ${du} jour${du > 1 ? 's' : ''}</div>`; }
   else if (contractEnded) { bannerHtml = `<div class="banner banner-done">Contrat terminé — ${fmtNum(currentKm)} km parcourus sur ${fmtNum(C.totalKm)} autorisés</div>`; }
   // Tous les chiffres sont datés du dernier relevé : le dire, coût au km ou non.
   else if (lastEntryStale) { bannerHtml = `<div class="banner banner-warn">⚠️ Dernier relevé il y a ${lastEntryAgeDays} j — les chiffres datent de ce relevé, pense à le mettre à jour</div>`; }
 
-  const selectorHtml = vehicles.map(v => `
-    <button class="sel-btn ${v.id === activeId ? 'active' : ''}" onclick="switchVehicle('${v.id}')" ${v.id === activeId ? `style="border-color:${v.color};box-shadow:0 0 0 1px ${v.color}"` : ''}>
+  const selBtn = v => `
+    <button class="sel-btn ${v.id === activeId ? 'active' : ''} ${isArchived(v) ? 'archived' : ''}" onclick="switchVehicle('${v.id}')" ${v.id === activeId ? `style="border-color:${v.color};box-shadow:0 0 0 1px ${v.color}"` : ''}>
       <div class="sel-dot" style="background:${v.color}"></div>
       <div class="sel-name">${esc(v.name)}</div>
-      <div class="sel-detail">${fmtNum(v.kmPerYear)} km/an · ${esc(v.durationMonths)} mois</div>
+      <div class="sel-detail">${isArchived(v) ? `rendu le ${fmtDate(new Date(v.returnedOn))}` : `${fmtNum(v.kmPerYear)} km/an · ${esc(v.durationMonths)} mois`}</div>
     </button>
-  `).join('');
+  `;
+  const enCours = vehicles.filter(v => !isArchived(v)), rendus = vehicles.filter(isArchived);
+  const selectorHtml = enCours.map(selBtn).join('');
+  const archivedSelHtml = rendus.length ? `<div class="sel-archived-label">Rendus</div>${rendus.map(selBtn).join('')}` : '';
 
   // Cost card: only show if excessRate is set. If contract ended → just actual. Else → actual + projection (if canProject).
   let costCardHtml = '';
-  if (excessRate > 0) {
+  if (excessRate > 0 && !archived) {
     const costCls = (contractEnded ? currentCost : (canProject ? projectedCost : currentCost)) > 0 ? 'danger' : 'success';
     let projBlock = '';
     let basisNote = '';
@@ -468,6 +479,7 @@ function render() {
     <div class="selector">
       ${selectorHtml}
       <button class="sel-add" onclick="showAddVehicle=true;editingVehicle=false;render()" title="Ajouter un véhicule" aria-label="Ajouter un véhicule">+</button>
+      ${archivedSelHtml}
     </div>
     ${showAddVehicle ? vehicleFormHtml() : ''}
     ${editingVehicle ? vehicleFormHtml(V) : ''}
@@ -478,7 +490,8 @@ function render() {
           <div class="contract-info">LOA ${esc(C.durationMonths)} mois · ${fmtNum(C.kmPerYear)} km/an · ${fmtNum(C.totalKm)} km total</div>
           <div class="header-actions">
             <button onclick="editVehicle('${V.id}')">Modifier le véhicule</button>
-            ${sorted.length > 0 ? `<button class="reset-entries" onclick="resetEntries()">Réinitialiser les relevés</button>` : ''}
+            ${archived ? `<button onclick="unarchiveVehicle('${V.id}')">Désarchiver</button>` : `<button onclick="archiveVehicle('${V.id}')">Archiver (véhicule rendu)</button>`}
+            ${sorted.length > 0 && !archived ? `<button class="reset-entries" onclick="resetEntries()">Réinitialiser les relevés</button>` : ''}
             <button class="del-vehicle" onclick="deleteVehicle('${V.id}')">Supprimer ce véhicule</button>
           </div>
         </div>
@@ -487,11 +500,11 @@ function render() {
     </div>
     ${bannerHtml}
 
-    <div class="quick-add">
+    ${archived ? '' : `<div class="quick-add">
       <div class="qa-field"><label for="inputDate">Date</label><input type="date" id="inputDate" value="${todayStr}"></div>
       <div class="qa-field"><label for="inputKm">Compteur</label><input type="text" inputmode="numeric" pattern="[0-9]*" id="inputKm" placeholder="km" onkeydown="if(event.key==='Enter')addEntry()"></div>
       <button class="qa-btn" style="background:${ACCENT}" onclick="addEntry()">+ Ajouter</button>
-    </div>
+    </div>`}
 
     ${latest ? `<div class="hero-delta ${dt.cls}">
       <div class="hero-delta-label">Écart vs prévu</div>
@@ -636,6 +649,21 @@ function saveVehicleEdit() {
   render();
 }
 
+function archiveVehicle(id) {
+  const v = vehicles.find(x => x.id === id); if (!v) return;
+  const d = prompt(`Date de restitution de « ${v.name} » (AAAA-MM-JJ) :\nLe véhicule passe dans « Rendus », relevés conservés.`, localISODate(new Date()));
+  if (d === null) return;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d.trim()) || isNaN(new Date(d.trim()))) { alert("Date invalide (ex. 2026-12-21)."); return; }
+  v.returnedOn = d.trim();
+  saveVehicles();
+  render();
+}
+function unarchiveVehicle(id) {
+  const v = vehicles.find(x => x.id === id); if (!v) return;
+  delete v.returnedOn;
+  saveVehicles();
+  render();
+}
 function deleteVehicle(id) {
   if (!confirm("Supprimer ce véhicule et tous ses relevés ?")) return;
   vehicles = vehicles.filter(v => v.id !== id);

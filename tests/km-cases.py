@@ -39,7 +39,8 @@ def open_app(browser, veh, entries, now=NOW):
     pg = ctx.new_page()
     pg.clock.set_fixed_time(now)
     dialogs = []
-    pg.on("dialog", lambda d: (dialogs.append(d.message), d.accept()))
+    # prompt() : accepté avec sa valeur proposée (accept() nu rend une chaîne vide)
+    pg.on("dialog", lambda d: (dialogs.append(d.message), d.accept(d.default_value) if d.type == "prompt" else d.accept()))
     pg.goto(f"file://{repo}/suivi-km-loa.html")
     pg.evaluate("""([v, e]) => {
         localStorage.setItem('pock-km-vehicles', JSON.stringify(v));
@@ -183,6 +184,25 @@ with sync_playwright() as p:
         && parseFloat(getComputedStyle(e).fontSize) < 11).map(e => e.className || e.tagName)""")
     check("13c téléphone : aucun texte informatif < 11 px (hors graphique, pied de page)", not tiny, tiny)
     ctx.close()
+    # 15. Véhicule rendu (2026-12-21) : archivé avec sa date, relevés conservés,
+    #     plus de saisie ni de coût projeté, dans « Rendus » ; désarchivable.
+    two = vehicle("2023-12-05", rate=0.12) + [{"id": "t2", "name": "Autre", "color": "#00796b",
+          "startDate": "2025-12-31", "durationMonths": 37, "kmPerYear": 10000, "excessCostPerKm": 0.15}]
+    ents = [{"id": "a", "date": "2026-06-01", "km": 25000}, {"id": "b", "date": "2026-12-20", "km": 30123}]
+    pg, dialogs = open_app(b, two, ents, now="2026-12-21T12:00:00+01:00")
+    pg.get_by_role("button", name="Archiver (véhicule rendu)").click()
+    vs = pg.evaluate("JSON.parse(localStorage.getItem('pock-km-vehicles'))")
+    check("15a date de restitution = jour proposé par défaut", vs[0].get("returnedOn") == "2026-12-21", vs[0])
+    check("15b relevés conservés", len(stored(pg)) == 2, stored(pg))
+    body = pg.inner_text("#app").replace("\u202f", " ").replace("\xa0", " ")
+    check("15c bandeau « Rendu le 21 déc. 2026 — archivé »", "Rendu le 21 déc. 2026" in body and "30 123 km" in body, body[:300])
+    check("15d plus de saisie ni de coût projeté", pg.locator("#inputKm").count() == 0 and "Projeté fin de contrat" not in body, body[:300])
+    sel = pg.inner_text(".selector").lower()
+    check("15e sélecteur : « Rendus » après le véhicule en cours", sel.index("autre") < sel.index("rendus") < sel.index("voiture") and "rendu le" in sel, sel)
+    pg.get_by_role("button", name="Désarchiver").click()
+    vs = pg.evaluate("JSON.parse(localStorage.getItem('pock-km-vehicles'))")
+    check("15f désarchiver retire la date, saisie revenue", "returnedOn" not in vs[0] and pg.locator("#inputKm").count() == 1, vs[0])
+
     # 14 (2026-12-15, « très long à s'ouvrir ») : le graphique à la largeur du cadre
     # (#80) dessinait la page 2 fois à chaque ouverture, et chaque date/nombre
     # recréait un formateur Intl (~100 par rendu).
