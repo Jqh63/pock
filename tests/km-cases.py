@@ -241,6 +241,47 @@ with sync_playwright() as p:
     check("16j bon nom ⇒ supprimé, relevés retirés, bascule sur l'autre",
           [v["id"] for v in vs] == ["t2"] and pg.evaluate("localStorage.getItem('pock-km-t1')") is None and pg.evaluate("activeId") == "t2", vs)
 
+    # 17 (2026-12-21) : compteur à la livraison, forfait au total, pastilles.
+    scenic = [dict(vehicle("2026-12-21", rate=0.0944)[0], kmPerYear=9730)]
+    pg, dialogs = open_app(b, scenic, [], now="2026-12-21T22:00:00+01:00")
+    txt = lambda: pg.inner_text("#app").replace("\u202f", " ").replace("\xa0", " ")
+    pg.get_by_role("button", name="Modifier le véhicule").click()
+    pg.select_option("#vKmMode", "total"); pg.fill("#vKmYear", "30 000"); pg.fill("#vStartKm", "14")
+    check("17a équivalent par an affiché", "9 730 km par an" in txt(), txt()[:400])
+    pg.locator(".swatch").nth(4).click()
+    pg.click(".btn-dark")
+    v = pg.evaluate("JSON.parse(localStorage.getItem('pock-km-vehicles'))[0]")
+    check("17b forfait total, compteur et couleur enregistrés",
+          (v.get("kmTotal"), v.get("startKm"), v["color"], v["kmPerYear"]) == (30000, 14, "#dc2626", 9730), v)
+    check("17c total exact et compteur de livraison affichés", "30 000 km total" in txt() and "livré à 14 km" in txt(), txt()[:400])
+    check("17d tarif non arrondi au centime", "0,0944 €/km" in txt(), txt()[:600])
+    pg.fill("#inputKm", "14"); pg.click(".qa-btn")
+    check("17e relevé de livraison : 0 km parcouru, relevé affiché 14 km",
+          "0 parcourus" in txt() and pg.locator(".entry-km").inner_text().startswith("14") and "km pile" in txt(), txt()[:600])
+    pg.clock.set_fixed_time("2027-03-01T12:00:00+01:00"); pg.reload()
+    pg.fill("#inputKm", "2014"); pg.click(".qa-btn")
+    check("17f relevé 2 014 ⇒ 2 000 parcourus, même écart en liste",
+          "2 000 parcourus" in txt() and num(pg.locator(".hero-delta-value").inner_text()) == num(pg.locator(".entry-delta").first.inner_text()), txt()[:600])
+    pg.get_by_role("button", name="Modifier le véhicule").click()
+    check("17g réouverture : total, 30000, 14 et rouge repris",
+          (pg.input_value("#vKmMode"), pg.input_value("#vKmYear"), pg.input_value("#vStartKm"),
+           pg.locator("input[name=vColor]:checked").get_attribute("value")) == ("total", "30000", "14", "#dc2626"), "formulaire")
+    pg.select_option("#vKmMode", "year"); pg.fill("#vKmYear", "10000"); pg.fill("#vStartKm", ""); pg.click(".btn-dark")
+    v = pg.evaluate("JSON.parse(localStorage.getItem('pock-km-vehicles'))[0]")
+    check("17h retour à « par an » : ni total ni compteur résiduels", "kmTotal" not in v and "startKm" not in v and v["kmPerYear"] == 10000, v)
+    check("17i relevés intacts", [e["km"] for e in stored(pg)] == [14, 2014], stored(pg))
+    pg.click(".sel-add")
+    check("17j nouveau véhicule : couleur libre proposée", pg.locator("input[name=vColor]:checked").get_attribute("value") == "#3563e9", "couleur")
+    pg, dialogs = open_app(b, [dict(scenic[0], startKm=14)], [], now="2026-12-21T22:00:00+01:00")
+    pg.fill("#inputKm", "5"); pg.click(".qa-btn")
+    check("17k relevé sous le compteur de livraison ⇒ confirmation", any("livraison" in d for d in dialogs), dialogs)
+    ctx = b.new_context(viewport={"width": 320, "height": 700}, has_touch=True, timezone_id="Europe/Paris"); pm = ctx.new_page()
+    pm.goto(f"file://{repo}/suivi-km-loa.html"); pm.click(".sel-add")
+    geo = pm.evaluate("""() => ({over: document.documentElement.scrollWidth - innerWidth,
+        sw: [...document.querySelectorAll('.swatch')].map(e => e.getBoundingClientRect()).every(r => r.width >= 40 && r.height >= 40)})""")
+    check("17l 320 px : pastilles ≥ 40 px, aucun débordement", geo["over"] <= 0 and geo["sw"], geo)
+    ctx.close()
+
     # 14 (2026-12-15, « très long à s'ouvrir ») : le graphique à la largeur du cadre
     # (#80) dessinait la page 2 fois à chaque ouverture, et chaque date/nombre
     # recréait un formateur Intl (~100 par rendu).

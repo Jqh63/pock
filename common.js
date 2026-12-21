@@ -23,7 +23,7 @@ const POCK_SAFE_RE = /^[A-Za-z0-9 _#.\/:+-]{0,64}$/;
 // Champs numériques interpolés bruts (km-loa : km, durée, km/an, coût ;
 // hta : sys/dia/pouls, horodatage) : nombre fini, ou chaîne numérique (anciens
 // relevés km). Pentest T12 (2026-10-30) : seul `km` était contrôlé.
-const POCK_NUM_FIELDS = { km: 1, kmPerYear: 1, durationMonths: 1, excessCostPerKm: 1,
+const POCK_NUM_FIELDS = { km: 1, kmPerYear: 1, kmTotal: 1, startKm: 1, durationMonths: 1, excessCostPerKm: 1,
                           sys: 1, dia: 1, pulse: 1, ts: 1 };
 const POCK_NUM_RE = /^-?\d+(\.\d+)?$/;
 
