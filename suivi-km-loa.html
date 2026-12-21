@@ -24,29 +24,30 @@
 
   /* Selector */
   .selector { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
-  .sel-btn { flex: 1; min-width: 120px; padding: 12px 10px; border-radius: 12px; border: 2px solid var(--border); background: var(--surface); cursor: pointer; text-align: left; transition: all .15s; font-family: var(--font-sans); }
+  .sel-btn { flex: 1 1 96px; min-width: 0; min-height: 44px; padding: 10px; border-radius: 12px; border: 2px solid var(--border); background: var(--surface); cursor: pointer; text-align: left; transition: all .15s; font-family: var(--font-sans); overflow-wrap: anywhere; }
   .sel-btn:hover { border-color: #c0c8d2; }
   .sel-btn.active { border-color: var(--accent); background: #f0f4ff; }
-  .sel-dot { width: 28px; height: 4px; border-radius: 2px; margin-bottom: 8px; }
+  .sel-dot { width: 28px; height: 4px; border-radius: 2px; margin-bottom: 6px; }
   .sel-name { font-size: 14px; font-weight: 700; color: var(--text); }
   .sel-detail { font-size: 11px; color: var(--text3); margin-top: 2px; font-family: var(--font-mono); }
   .sel-add { flex: 0 0 auto; min-width: 44px; display: flex; align-items: center; justify-content: center; padding: 12px; border-radius: 12px; border: 2px dashed var(--border); background: none; cursor: pointer; font-size: 22px; color: var(--text3); transition: all .15s; font-family: var(--font-sans); }
   .sel-add:hover { border-color: var(--accent); color: var(--accent); }
-  /* Véhicule rendu (archivé) : gardé consultable, en retrait dans le sélecteur. */
-  .sel-archived-label { flex-basis: 100%; font-size: 11px; font-weight: 700; color: var(--text3); text-transform: uppercase; letter-spacing: .04em; margin-top: 2px; }
-  .sel-btn.archived { opacity: .7; border-style: dashed; }
+  /* Véhicules rendus (archivés) : consultables, en bas de page. */
+  .returned .selector { margin-bottom: 0; }
+  .returned .sel-btn { border-style: dashed; }
 
   /* Header */
-  .header { margin-bottom: 20px; }
-  .header-row { display: flex; justify-content: space-between; align-items: flex-start; flex-wrap: wrap; gap: 8px; }
-  .vehicle { font-size: 24px; font-weight: 700; letter-spacing: -0.03em; }
-  .contract-info { font-size: 12px; color: var(--text2); margin-top: 3px; }
-  .dates { font-size: 11px; color: var(--text3); font-family: var(--font-mono); text-align: right; }
-  .header-actions { display: flex; gap: 6px; margin-top: 4px; flex-wrap: wrap; }
-  .header-actions button { background: none; border: 1px solid var(--border); border-radius: 6px; padding: 3px 8px; font-size: 11px; color: var(--text3); cursor: pointer; font-family: var(--font-sans); }
-  .header-actions button:hover { color: var(--text2); border-color: #c0c8d2; }
-  .header-actions .del-vehicle:hover { color: var(--danger); border-color: var(--danger); }
-  .header-actions .reset-entries:hover { color: var(--danger); border-color: var(--danger); }
+  .header { margin-bottom: 14px; }
+  .vehicle { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; overflow-wrap: anywhere; }
+  .vehicle-dot { flex: 0 0 auto; width: 12px; height: 12px; border-radius: 50%; }
+  .contract-info { font-size: 12px; color: var(--text2); margin-top: 3px; line-height: 1.5; }
+
+  /* Gestion du véhicule : gestes rares, en bas de page. */
+  .manage-actions { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  .manage-actions button { flex: 1 1 200px; min-height: 44px; background: none; border: 1px solid var(--border); border-radius: 10px; padding: 8px 12px; font-size: 13px; font-weight: 600; color: var(--text2); cursor: pointer; font-family: var(--font-sans); }
+  .manage-actions button:hover { border-color: #c0c8d2; }
+  .manage-actions .risky { color: var(--danger); }
+  .manage-actions .risky:hover { border-color: var(--danger); }
 
   .banner { padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; margin-bottom: 14px; text-align: center; }
   .banner-info { background: #eef2ff; color: var(--accent); border: 1px solid #c7d7fe; }
@@ -60,7 +61,7 @@
   .cost-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
   .cost-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text3); }
   .cost-rate { font-size: 11px; font-family: var(--font-mono); color: var(--text2); font-weight: 600; }
-  .cost-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 10px; }
+  .cost-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; }
   .cost-item { text-align: center; }
   .cost-item-label { font-size: 11px; color: var(--text3); margin-bottom: 4px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
   .cost-item-value { font-size: 20px; font-weight: 700; font-family: var(--font-mono); line-height: 1.1; }
@@ -68,23 +69,28 @@
   .cost-basis { font-size: 11px; color: var(--text3); text-align: center; margin-top: 10px; font-style: italic; }
 
   /* Hero delta */
-  .hero-delta { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 20px; margin-bottom: 14px; text-align: center; }
+  .hero-delta { background: var(--surface); border: 1px solid var(--border); border-radius: 16px; padding: 16px; margin-bottom: 14px; text-align: center; }
   .hero-delta.success { border-color: var(--success-border); background: var(--success-bg); }
   .hero-delta.danger { border-color: var(--danger-border); background: var(--danger-bg); }
   .hero-delta-label { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; color: var(--text3); margin-bottom: 6px; }
   .hero-delta-value { font-size: 36px; font-weight: 700; font-family: var(--font-mono); line-height: 1.1; }
   .hero-delta-unit { font-size: 12px; color: var(--text2); margin-top: 4px; }
-  .hero-delta-detail { font-size: 11px; color: var(--text3); font-family: var(--font-mono); margin-top: 8px; }
+  .hero-delta-detail { font-size: 11px; color: var(--text3); font-family: var(--font-mono); margin-top: 4px; }
+  .hero-delta .progress-group { text-align: left; margin: 14px 0 0; }
 
   /* Quick add */
-  .quick-add { display: flex; gap: 8px; align-items: flex-end; margin-bottom: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; }
+  /* Téléphone : compteur + bouton sur une ligne, date entière dessous (à 320 px
+     les trois côte à côte la tronquaient). Écran large : une seule ligne. */
+  .quick-add { display: grid; grid-template: "km btn" auto "date date" auto / 1fr auto; gap: 10px 8px; align-items: end; margin-bottom: 14px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 12px 14px; }
+  .qa-km { grid-area: km; } .qa-date { grid-area: date; } .qa-btn { grid-area: btn; }
+  @media (min-width: 520px) { .quick-add { grid-template: "km date btn" auto / 1fr 1fr auto; } }
   /* min-width: 0 — sans lui, la taille intrinsèque de l'input date empêche
      le champ de rétrécir et pousse le bouton + Ajouter hors de la tuile
      (constaté ≤390px, fix 2026-06-12). */
-  .quick-add .qa-field { flex: 1; min-width: 0; }
+  .quick-add .qa-field { min-width: 0; }
   .quick-add .qa-field label { display: block; font-size: 11px; font-weight: 600; color: var(--text3); margin-bottom: 3px; text-transform: uppercase; letter-spacing: 0.04em; }
-  .quick-add .qa-field input { width: 100%; padding: 9px 10px; border: 1px solid var(--border); border-radius: 7px; font-size: 16px; font-family: var(--font-mono); background: var(--bg); color: var(--text); }
-  .quick-add .qa-btn { padding: 9px 18px; background: var(--accent); color: #fff; border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: var(--font-sans); white-space: nowrap; flex-shrink: 0; }
+  .quick-add .qa-field input { width: 100%; height: 44px; padding: 9px 10px; border: 1px solid var(--border); border-radius: 7px; font-size: 16px; font-family: var(--font-mono); background: var(--bg); color: var(--text); }
+  .quick-add .qa-btn { height: 44px; padding: 9px 18px; background: var(--accent); color: var(--on-accent); border: none; border-radius: 8px; font-size: 14px; font-weight: 600; cursor: pointer; font-family: var(--font-sans); white-space: nowrap; }
   .quick-add .qa-btn:hover { opacity: .85; }
 
   .kpi-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 14px; }
@@ -103,14 +109,14 @@
   .progress-head { display: flex; justify-content: space-between; margin-bottom: 5px; }
   .progress-label { font-size: 12px; font-weight: 600; color: var(--text2); }
   .progress-pct { font-size: 12px; font-weight: 700; font-family: var(--font-mono); }
-  .progress-track { position: relative; height: 8px; background: #eef1f5; border-radius: 4px; }
+  .progress-track { position: relative; height: 8px; background: #dfe5ec; border-radius: 4px; }
   .progress-bar { position: absolute; top: 0; left: 0; height: 100%; border-radius: 4px; transition: width .4s ease; }
   .progress-marker { position: absolute; top: -3px; bottom: -3px; width: 2px; background: var(--text); border-radius: 1px; opacity: .4; }
   .progress-detail { font-size: 11px; color: var(--text3); font-family: var(--font-mono); margin-top: 5px; }
 
   .chart-wrap { overflow-x: auto; margin: 0 -4px; padding: 0 4px; }
   .chart-wrap svg { display: block; width: 100%; max-width: 700px; }
-  .legend { display: flex; gap: 18px; justify-content: center; margin-top: 10px; flex-wrap: wrap; }
+  .legend { display: flex; gap: 6px 14px; justify-content: center; margin-top: 10px; flex-wrap: wrap; }
   .legend span { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--text2); }
   .legend-dot { width: 14px; height: 3px; border-radius: 2px; display: inline-block; }
 
@@ -144,8 +150,9 @@
   .empty-state p { font-size: 14px; color: var(--text2); margin-bottom: 20px; }
 
   .empty { text-align: center; color: var(--text3); font-size: 13px; padding: 28px 0; }
-  .entry-list { border: 1px solid #eef1f5; border-radius: 8px; overflow: hidden; }
-  .entry { display: flex; align-items: center; padding: 10px 12px; gap: 10px; font-size: 13px; }
+  .entry-list { margin: 0 -8px; border-radius: 8px; overflow: hidden; }
+  .entries-more { width: 100%; min-height: 44px; margin-top: 8px; }
+  .entry { display: flex; align-items: center; padding: 4px 8px; gap: 6px; font-size: 13px; min-height: 48px; }
   .entry:nth-child(even) { background: #fafbfc; }
   /* La date prend l'espace restant et reste lisible en entier ; compteur et
      écart sont empilés à droite en largeur intrinsèque (sinon flex:1 sur le
@@ -154,6 +161,11 @@
   .entry-vals { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; line-height: 1.25; }
   .entry-km { font-weight: 700; font-family: var(--font-mono); white-space: nowrap; }
   .entry-delta { font-size: 11px; font-weight: 600; font-family: var(--font-mono); white-space: nowrap; }
+  /* Édition : la date sur sa ligne, entière même à 320 px. */
+  .entry.editing { flex-wrap: wrap; padding: 8px; }
+  .entry.editing .entry-date { flex-basis: 100%; }
+  .entry.editing .entry-vals { flex: 1 1 auto; align-items: flex-start; }
+  .edit-input { min-height: 40px; }
   .entry-actions { display: flex; gap: 8px; flex: 0 0 auto; }
   .entry-actions button { background: none; border: none; cursor: pointer; font-size: 16px; color: var(--text3); min-width: 40px; min-height: 40px; padding: 4px 8px; border-radius: 6px; }
   .entry-actions button:hover { background: #eef1f5; }
@@ -174,7 +186,7 @@
       --success: #34d399; --success-bg: #0e2a1f; --success-border: #1f5e44;
       --danger: #f87171; --danger-bg: #2a1416; --danger-border: #5e2730;
     }
-    .sel-btn:hover, .header-actions button:hover { border-color: #3a4250; }
+    .sel-btn:hover, .manage-actions button:hover { border-color: #3a4250; }
     .sel-btn.active { background: #1a2236; }
     .banner-info { background: #1a2236; border-color: #2a3a5e; }
     .banner-done { color: #6ee7b7; }
@@ -182,7 +194,6 @@
     .progress-track { background: #20262f; }
     .btn-dark { background: #2a313f; color: var(--text); }
     .form-field input, .form-field select { background: var(--surface); }
-    .entry-list { border-color: var(--border); }
     .entry:nth-child(even) { background: rgba(255,255,255,.03); }
     .entry-actions button:hover { background: rgba(255,255,255,.06); }
     /* Graphique : couleurs SVG en dur (attributs) écrasées par la CSS. */
@@ -233,6 +244,8 @@ let activeId = localStorage.getItem(ACTIVE_KEY) || (vehicles[0]?.id || "");
 let entriesCache = {};
 let showAddVehicle = false;
 let editingVehicle = false;
+let showAllEntries = false;
+const ENTRIES_SHOWN = 5;            // relevés affichés avant « Voir les N relevés »
 let editingId = null;
 let editKmVal = "";
 let editDateVal = "";
@@ -260,7 +273,7 @@ function saveVehicles() {
 // invalide reçue par sync ou import ⇒ traité comme en cours (la page plantait).
 function isISODate(s) { return typeof s === "string" && /^\d{4}-\d{2}-\d{2}$/.test(s) && !isNaN(new Date(s)); }
 function isArchived(v) { return !!v && isISODate(v.returnedOn); }
-function getVehicle() { return vehicles.find(v => v.id === activeId) || vehicles[0] || null; }
+function getVehicle() { return vehicles.find(v => v.id === activeId) || vehicles.find(v => !isArchived(v)) || vehicles[0] || null; }
 
 function vehicleMeta(v) {
   if (!v) return null;
@@ -321,9 +334,9 @@ function fmtDate(d) { return FMT_DATE.format(d); }
 function fmtNum(n) { return typeof n === "number" ? FMT_NUM.format(n) : esc(n); }
 function deltaText(d) {
   const abs = Math.abs(d);
-  if (d === 0) return { sign: '', abs: 0, label: 'km pile ✓', cls: 'success' };
-  if (d > 0) return { sign: '+', abs, label: 'km en trop ⚠️', cls: 'danger' };
-  return { sign: '-', abs, label: 'km de marge ✓', cls: 'success' };
+  if (d === 0) return { sign: '', abs: 0, label: 'km pile, comme prévu ✓', cls: 'success' };
+  if (d > 0) return { sign: '+', abs, label: 'en trop par rapport au prévu ⚠️', cls: 'danger' };
+  return { sign: '-', abs, label: 'de marge par rapport au prévu ✓', cls: 'success' };
 }
 
 function render() {
@@ -431,7 +444,7 @@ function render() {
   // y-axis étendu au-delà du forfait si la projection ou un relevé le dépasse,
   // pour tracer la zone de dépassement et la trajectoire projetée (#8).
   const maxEntryKm = entryPts.length ? Math.max(...entryPts.map(p => p.km)) : 0;
-  const yMax = Math.max(C.totalKm, canProject ? projectedKm : 0, maxEntryKm) * 1.02;
+  const yMax = Math.max(C.totalKm, canProject && !contractEnded ? projectedKm : 0, maxEntryKm) * 1.02;
   const gridStep = yMax <= 20000 ? 5000 : yMax <= 50000 ? 10000 : 25000;
   const yGL = []; for (let v = 0; v <= yMax; v += gridStep) yGL.push(v);
 
@@ -442,7 +455,7 @@ function render() {
   const actLine = entryPts.length >= 2 ? entryPts.map((p, i) => `${i ? 'L' : 'M'}${xS(p.month)},${yS(p.km)}`).join(' ') : '';
   // Trajectoire projetée : du dernier relevé jusqu'à la fin du contrat au rythme moyen.
   const lastPt = entryPts.length ? entryPts[entryPts.length - 1] : null;
-  const projLine = (canProject && lastPt) ? `M${xS(lastPt.month)},${yS(lastPt.km)}L${xS(C.durationMonths)},${yS(projectedKm)}` : '';
+  const projLine = (canProject && !contractEnded && lastPt) ? `M${xS(lastPt.month)},${yS(lastPt.km)}L${xS(C.durationMonths)},${yS(projectedKm)}` : '';
   const showOverBand = yMax > C.totalKm * 1.001;
   const todayM = daysElapsed / 30.44;
   const showTodayLine = !contractEnded && !notStarted && todayM <= C.durationMonths;
@@ -455,88 +468,85 @@ function render() {
   // Tous les chiffres sont datés du dernier relevé : le dire, coût au km ou non.
   else if (lastEntryStale) { bannerHtml = `<div class="banner banner-warn">⚠️ Dernier relevé il y a ${lastEntryAgeDays} j — les chiffres datent de ce relevé, pense à le mettre à jour</div>`; }
 
+  const lastKm = v => { const e = getEntries(v).reduce((m, x) => !m || x.date >= m.date ? x : m, null); return e ? `${fmtNum(e.km)} km` : 'aucun relevé'; };
   const selBtn = v => `
-    <button class="sel-btn ${v.id === activeId ? 'active' : ''} ${isArchived(v) ? 'archived' : ''}" onclick="switchVehicle('${v.id}')" ${v.id === activeId ? `style="border-color:${v.color};box-shadow:0 0 0 1px ${v.color}"` : ''}>
+    <button class="sel-btn ${v.id === V.id ? 'active' : ''}" aria-pressed="${v.id === V.id}" onclick="switchVehicle('${v.id}')" ${v.id === V.id ? `style="border-color:${v.color};box-shadow:0 0 0 1px ${v.color}"` : ''}>
       <div class="sel-dot" style="background:${v.color}"></div>
       <div class="sel-name">${esc(v.name)}</div>
-      <div class="sel-detail">${isArchived(v) ? `rendu le ${fmtDate(new Date(v.returnedOn))}` : `${v.kmTotal ? `${fmtNum(v.kmTotal)} km` : `${fmtNum(v.kmPerYear)} km/an`} · ${esc(v.durationMonths)} mois`}</div>
+      <div class="sel-detail">${isArchived(v) ? `rendu le ${fmtDate(new Date(v.returnedOn))}` : lastKm(v)}</div>
     </button>
   `;
-  const enCours = vehicles.filter(v => !isArchived(v)), rendus = vehicles.filter(isArchived);
-  const selectorHtml = enCours.map(selBtn).join('');
-  const archivedSelHtml = rendus.length ? `<div class="sel-archived-label">Rendus</div>${rendus.map(selBtn).join('')}` : '';
+  const rendus = vehicles.filter(isArchived);
+  const selectorHtml = vehicles.filter(v => !isArchived(v)).map(selBtn).join('');
+  const returnedHtml = rendus.length ? `<div class="card returned">
+      <div class="card-title">Véhicules rendus</div>
+      <div class="selector">${rendus.map(selBtn).join('')}</div>
+    </div>` : '';
 
   // Cost card: only show if excessRate is set. If contract ended → just actual. Else → actual + projection (if canProject).
+  // Sans projection possible ni dépassement, une ligne suffit (véhicule neuf).
   let costCardHtml = '';
   if (excessRate > 0 && !archived) {
-    const costCls = (contractEnded ? currentCost : (canProject ? projectedCost : currentCost)) > 0 ? 'danger' : 'success';
-    let projBlock = '';
-    let basisNote = '';
-    if (!contractEnded) {
-      if (canProject) {
-        projBlock = `
+    const showNow = contractEnded || currentExcess > 0;
+    const showProj = !contractEnded && canProject;
+    if (!showNow && !showProj) {
+      costCardHtml = `<div class="cost-card"><div class="cost-basis" style="margin:0">${latest
+        ? `Coût projeté disponible après ${PROJECTION_MIN_DAYS} jours de contrat relevés (${paceDays} pour l'instant)`
+        : 'Coût projeté indisponible : aucun relevé saisi'}</div></div>`;
+    } else {
+      const cost = (label, km, eur, kmTxt) => `
           <div class="cost-item">
-            <div class="cost-item-label">Projeté fin de contrat</div>
-            <div class="cost-item-value">${projectedCost > 0 ? fmtEur(projectedCost) : '0 €'}</div>
-            <div class="cost-item-detail">${projectedExcess > 0 ? `+${fmtNum(projectedExcess)} km estimés` : 'dans le forfait'}</div>
+            <div class="cost-item-label">${label}</div>
+            <div class="cost-item-value">${km > 0 ? fmtEur(eur) : '0 €'}</div>
+            <div class="cost-item-detail">${km > 0 ? `+${fmtNum(km)} km${kmTxt}` : 'dans le forfait'}</div>
           </div>`;
-        const baseTxt = `Projection : rythme moyen ${Math.round(paceKmPerDay)} km/j jusqu'au dernier relevé`;
-        const overrunTxt = overrunDate ? `<div class="cost-basis" style="font-style:normal;font-weight:700;color:var(--danger)">⚠️ Forfait épuisé le ${fmtDate(overrunDate)} au rythme actuel</div>` : '';
-        basisNote = `${overrunTxt}<div class="cost-basis">${baseTxt}</div>`;
-      } else if (!latest) {
-        basisNote = `<div class="cost-basis">Projection indisponible : aucun relevé saisi</div>`;
-      } else {
-        basisNote = `<div class="cost-basis">Projection indisponible : historique trop jeune (${paceDays} j mesurés sur ${PROJECTION_MIN_DAYS} requis)</div>`;
-      }
-    }
-    costCardHtml = `
-      <div class="cost-card ${costCls}">
+      costCardHtml = `
+      <div class="cost-card ${(contractEnded ? currentCost : showProj ? projectedCost : currentCost) > 0 ? 'danger' : 'success'}">
         <div class="cost-head">
           <span class="cost-label">Coût km excédentaires</span>
           <span class="cost-rate">${FMT_RATE.format(excessRate)} €/km</span>
         </div>
         <div class="cost-grid">
-          <div class="cost-item">
-            <div class="cost-item-label">${contractEnded ? 'Total final' : 'Actuel'}</div>
-            <div class="cost-item-value">${currentExcess > 0 ? fmtEur(currentCost) : '0 €'}</div>
-            <div class="cost-item-detail">${currentExcess > 0 ? `+${fmtNum(currentExcess)} km` : 'dans le forfait'}</div>
-          </div>
-          ${projBlock}
+          ${showNow ? cost(contractEnded ? 'Total final' : 'Actuel', currentExcess, currentCost, '') : ''}
+          ${showProj ? cost('Projeté fin de contrat', projectedExcess, projectedCost, ' estimés') : ''}
         </div>
-        ${basisNote}
+        ${overrunDate && !contractEnded ? `<div class="cost-basis" style="font-style:normal;font-weight:700;color:var(--danger)">⚠️ Forfait épuisé le ${fmtDate(overrunDate)} au rythme actuel</div>` : ''}
       </div>`;
+    }
   }
+
+  const barsHtml = `
+      <div class="progress-group">
+        <div class="progress-head"><span class="progress-label">Temps écoulé</span><span class="progress-pct">${Math.round(timeProgress)} %</span></div>
+        <div class="progress-track"><div class="progress-bar" style="width:${timeProgress}%;background:#64748b"></div></div>
+        <div class="progress-detail">${contractEnded ? 'terminé' : `${monthsRemaining} mois restants sur ${esc(C.durationMonths)}`}</div>
+      </div>
+      <div class="progress-group">
+        <div class="progress-head"><span class="progress-label">Kilomètres utilisés</span><span class="progress-pct">${Math.round(kmProgress)} %</span></div>
+        <div class="progress-track">
+          <div class="progress-bar" style="width:${Math.min(100, kmProgress)}%;background:${latest && delta > 0 ? '#e5393f' : '#0d9668'}"></div>
+          <div class="progress-marker" style="left:${Math.min(100, (expectedKm / C.totalKm) * 100)}%"></div>
+        </div>
+        <div class="progress-detail">${kmRemaining >= 0 ? `${fmtNum(kmRemaining)} km restants` : `${fmtNum(-kmRemaining)} km au-delà`} sur ${fmtNum(C.totalKm)}</div>
+      </div>`;
 
   document.getElementById("app").innerHTML = `
     <a class="pock-back" href="index.html">← Pock</a>
     <div class="selector">
       ${selectorHtml}
       <button class="sel-add" onclick="showAddVehicle=true;editingVehicle=false;render()" title="Ajouter un véhicule" aria-label="Ajouter un véhicule">+</button>
-      ${archivedSelHtml}
     </div>
     ${showAddVehicle ? vehicleFormHtml() : ''}
-    ${editingVehicle ? vehicleFormHtml(V) : ''}
     <div class="header">
-      <div class="header-row">
-        <div>
-          <div class="vehicle" style="color:${ACCENT}">${esc(C.name)}</div>
-          <div class="contract-info">LOA ${esc(C.durationMonths)} mois · ${fmtNum(C.kmPerYear)} km/an · ${fmtNum(C.totalKm)} km total${startKmOf(V) ? ` · livré à ${fmtNum(startKmOf(V))} km` : ''}</div>
-          <div class="header-actions">
-            <button onclick="editVehicle('${V.id}')">Modifier le véhicule</button>
-            ${archived ? `<button onclick="unarchiveVehicle('${V.id}')">Désarchiver</button>` : `<button onclick="archiveVehicle('${V.id}')">Archiver (véhicule rendu)</button>`}
-            ${sorted.length > 0 && !archived ? `<button class="reset-entries" onclick="resetEntries()">Réinitialiser les relevés</button>` : ''}
-            <button class="del-vehicle" onclick="deleteVehicle('${V.id}')">Supprimer ce véhicule</button>
-          </div>
-        </div>
-        <div class="dates">${fmtDate(C.start)} → ${fmtDate(C.end)}</div>
-      </div>
+      <div class="vehicle"><span class="vehicle-dot" style="background:${ACCENT}"></span>${esc(C.name)}</div>
+      <div class="contract-info">${fmtDate(C.start)} → ${fmtDate(C.end)}</div>
     </div>
     ${bannerHtml}
 
     ${archived ? '' : `<div class="quick-add">
-      <div class="qa-field"><label for="inputDate">Date</label><input type="date" id="inputDate" value="${todayStr}"></div>
-      <div class="qa-field"><label for="inputKm">Compteur</label><input type="text" inputmode="numeric" pattern="[0-9]*" id="inputKm" placeholder="km" onkeydown="if(event.key==='Enter')addEntry()"></div>
-      <button class="qa-btn" style="background:${ACCENT}" onclick="addEntry()">+ Ajouter</button>
+      <div class="qa-field qa-km"><label for="inputKm">Compteur</label><input type="text" inputmode="numeric" pattern="[0-9]*" id="inputKm" placeholder="km affichés" onkeydown="if(event.key==='Enter')addEntry()"></div>
+      <div class="qa-field qa-date"><label for="inputDate">Date du relevé</label><input type="date" id="inputDate" value="${todayStr}"></div>
+      <button class="qa-btn" onclick="addEntry()">+ Ajouter</button>
     </div>`}
 
     ${latest ? `<div class="hero-delta ${dt.cls}">
@@ -544,43 +554,31 @@ function render() {
       <div class="hero-delta-value">${dt.sign}${fmtNum(dt.abs)} km</div>
       <div class="hero-delta-unit">${dt.label}</div>
       <div class="hero-delta-detail">${fmtNum(currentKm)} parcourus · ${fmtNum(expectedKm)} attendus au relevé du ${fmtDate(lastEntryDate)}${lastEntryAgeDays >= 1 ? ` (il y a ${lastEntryAgeDays} j)` : ''}</div>
+      ${barsHtml}
     </div>` : `<div class="hero-delta">
       <div class="hero-delta-label">Écart vs prévu</div>
       <div class="hero-delta-value">—</div>
       <div class="hero-delta-unit">Aucun relevé</div>
       <div class="hero-delta-detail">Saisis ton compteur pour comparer au prévu (${fmtNum(expectedKm)} km attendus à ce jour)</div>
+      ${barsHtml}
+    </div>`}
+
+    ${contractEnded ? '' : `<div class="kpi-row">
+      <div class="kpi ${goingTooFast ? 'danger' : 'success'}">
+        <div class="kpi-label">Tu peux rouler</div>
+        <div class="kpi-value">${fmtNum(Math.round(kmPerDayAllowed))}</div>
+        <div class="kpi-unit">km/jour${canProject ? `<br>rythme actuel : ${fmtNum(Math.round(paceKmPerDay))}` : ' pour rester dans le forfait'}</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Soit par mois</div>
+        <div class="kpi-value">${fmtNum(kmPerMonth)}</div>
+        <div class="kpi-unit">km/mois${canProject ? `<br>rythme actuel : ${fmtNum(Math.round(paceKmPerDay * 30.44))}` : ''}</div>
+      </div>
     </div>`}
 
     ${costCardHtml}
 
-    <div class="kpi-row">
-      <div class="kpi ${contractEnded ? '' : (goingTooFast ? 'danger' : 'success')}">
-        <div class="kpi-label">Tu peux rouler</div>
-        <div class="kpi-value">${contractEnded ? '—' : fmtNum(Math.round(kmPerDayAllowed))}</div>
-        <div class="kpi-unit">${contractEnded ? 'contrat terminé' : 'km/jour pour rester dans le forfait'}</div>
-      </div>
-      <div class="kpi">
-        <div class="kpi-label">Budget restant</div>
-        <div class="kpi-value">${contractEnded ? '—' : fmtNum(kmPerMonth)}</div>
-        <div class="kpi-unit">${contractEnded ? 'contrat terminé' : 'km/mois'}</div>
-      </div>
-    </div>
-    <div class="card">
-      <div class="progress-group">
-        <div class="progress-head"><span class="progress-label">Temps écoulé</span><span class="progress-pct">${timeProgress.toFixed(1)}%</span></div>
-        <div class="progress-track"><div class="progress-bar" style="width:${timeProgress}%;background:#64748b"></div></div>
-        <div class="progress-detail">${daysElapsed}j / ${totalDays}j — ${contractEnded ? 'terminé' : monthsRemaining + ' mois restants'}</div>
-      </div>
-      <div class="progress-group">
-        <div class="progress-head"><span class="progress-label">Kilomètres utilisés</span><span class="progress-pct">${kmProgress.toFixed(1)}%</span></div>
-        <div class="progress-track">
-          <div class="progress-bar" style="width:${Math.min(100, kmProgress)}%;background:${latest && delta > 0 ? '#e5393f' : '#0d9668'}"></div>
-          <div class="progress-marker" style="left:${Math.min(100, (expectedKm / C.totalKm) * 100)}%"></div>
-        </div>
-        <div class="progress-detail">${fmtNum(currentKm)} / ${fmtNum(C.totalKm)} km — attendu : ${fmtNum(expectedKm)} km</div>
-      </div>
-    </div>
-    <div class="card">
+    ${sorted.length < 2 && !canProject ? '' : `<div class="card">
       <div class="card-title">Suivi kilométrique</div>
       <div class="chart-wrap">
         <svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Graphique du suivi kilométrique">
@@ -588,7 +586,7 @@ function render() {
           ${yGL.map(v => `<line x1="${P.l}" y1="${yS(v)}" x2="${W-P.r}" y2="${yS(v)}" stroke="#e2e7ed" stroke-width="1" class="ch-grid"/><text x="${P.l-8}" y="${yS(v)+4}" text-anchor="end" fill="#94a1b2" font-size="10" font-family="ui-monospace,monospace">${v>=1000?(v/1000).toFixed(v%1000===0?0:1)+'k':v}</text>`).join('')}
           ${chartData.filter((_,i)=>i%(narrow?12:6)===0).map(d=>`<text x="${xS(d.month)}" y="${H-8}" text-anchor="middle" fill="#94a1b2" font-size="10" font-family="ui-monospace,monospace">${d.label}</text>`).join('')}
           <line class="ch-cap" x1="${P.l}" y1="${capY}" x2="${W-P.r}" y2="${capY}" stroke="#f0a6a9" stroke-width="1.5" stroke-dasharray="2 3"/>
-          <text x="${W-P.r}" y="${capY-5}" text-anchor="end" fill="#e5393f" font-size="9" font-weight="700" font-family="ui-monospace,monospace">forfait ${C.totalKm>=1000?(C.totalKm/1000).toFixed(C.totalKm%1000===0?0:1)+'k':C.totalKm}</text>
+          <text x="${P.l+4}" y="${capY-5}" text-anchor="start" fill="#e5393f" font-size="9" font-weight="700" font-family="ui-monospace,monospace">forfait ${C.totalKm>=1000?(C.totalKm/1000).toFixed(C.totalKm%1000===0?0:1)+'k':C.totalKm}</text>
           <path class="ch-exp" d="${expLine}" fill="none" stroke="#c4cdd8" stroke-width="2" stroke-dasharray="6 4"/>
           ${projLine?`<path d="${projLine}" fill="none" stroke="${ACCENT}" stroke-width="2" stroke-dasharray="2 4" stroke-linecap="round" opacity="0.65"/>`:''}
           ${actLine?`<path d="${actLine}" fill="none" stroke="${ACCENT}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`:''}
@@ -602,16 +600,27 @@ function render() {
         ${projLine?`<span><span class="legend-dot" style="background:${ACCENT};opacity:.65"></span> Projeté</span>`:''}
         ${showTodayLine?`<span><span class="legend-dot" style="background:#f59e0b"></span> Aujourd'hui</span>`:''}
       </div>
-    </div>
+    </div>`}
     <div class="card">
       <div class="card-title">Relevés</div>
       ${sorted.length===0?'<div class="empty">Aucun relevé. Saisis ton compteur ci-dessus !</div>':`
-        <div class="entry-list">${[...sorted].reverse().map(e=>{
+        <div class="entry-list">${[...sorted].reverse().slice(0, showAllEntries ? undefined : ENTRIES_SHOWN).map(e=>{
           const d=new Date(e.date);const dfs=Math.min(totalDays,Math.max(0,daysBetween(C.start,d)));const exp=Math.round(C.kmPerDay*dfs);const diff=drivenKm(V,e.km)-exp;
           const isEditing = editingId!==null && String(editingId)===String(e.id);
-          return`<div class="entry"><div class="entry-date">${isEditing?`<input class="edit-input" type="date" id="editDateInput" value="${e.date}" style="width:100%;max-width:150px">`:fmtDate(d)}</div><div class="entry-vals"><div class="entry-km">${isEditing?`<input class="edit-input" type="text" inputmode="numeric" pattern="[0-9]*" id="editInput" value="${esc(String(editKmVal))}" onkeydown="if(event.key==='Enter')saveEdit('${e.id}')">`:`${fmtNum(e.km)} km`}</div><div class="entry-delta" style="color:${diff>0?'var(--danger)':'var(--success)'}">${diff>0?'+':''}${fmtNum(diff)} km</div></div><div class="entry-actions">${archived?'':isEditing?`<button onclick="saveEdit('${e.id}')" aria-label="Valider">✓</button><button onclick="cancelEdit()" aria-label="Annuler">✕</button>`:`<button onclick="startEdit('${e.id}',${e.km},'${e.date}')" aria-label="Modifier le relevé">✎</button><button class="del" onclick="deleteEntry('${e.id}')" aria-label="Supprimer le relevé">✕</button>`}</div></div>`;
-        }).join('')}</div>`}
+          return`<div class="entry${isEditing?' editing':''}"><div class="entry-date">${isEditing?`<input class="edit-input" type="date" id="editDateInput" value="${e.date}" style="width:100%;max-width:150px">`:fmtDate(d)}</div><div class="entry-vals"><div class="entry-km">${isEditing?`<input class="edit-input" type="text" inputmode="numeric" pattern="[0-9]*" id="editInput" value="${esc(String(editKmVal))}" onkeydown="if(event.key==='Enter')saveEdit('${e.id}')">`:`${fmtNum(e.km)} km`}</div><div class="entry-delta" style="color:${diff>0?'var(--danger)':'var(--success)'}">${diff>0?'+':''}${fmtNum(diff)} km</div></div><div class="entry-actions">${archived?'':isEditing?`<button onclick="saveEdit('${e.id}')" aria-label="Valider">✓</button><button onclick="cancelEdit()" aria-label="Annuler">✕</button>`:`<button onclick="startEdit('${e.id}',${e.km},'${e.date}')" aria-label="Modifier le relevé">✎</button><button class="del" onclick="deleteEntry('${e.id}')" aria-label="Supprimer le relevé">✕</button>`}</div></div>`;
+        }).join('')}</div>${sorted.length > ENTRIES_SHOWN ? `<button class="btn-outline entries-more" onclick="showAllEntries=!showAllEntries;render()">${showAllEntries ? 'Voir moins' : `Voir les ${sorted.length} relevés`}</button>` : ''}`}
     </div>
+    ${editingVehicle ? vehicleFormHtml(V) : `<div class="card manage">
+      <div class="card-title">Contrat et véhicule</div>
+      <div class="contract-info">LOA ${esc(C.durationMonths)} mois · ${fmtNum(C.kmPerYear)} km/an · ${fmtNum(C.totalKm)} km total${startKmOf(V) ? ` · livré à ${fmtNum(startKmOf(V))} km` : ''}${excessRate > 0 ? ` · ${FMT_RATE.format(excessRate)} €/km au-delà` : ''}</div>
+      <div class="manage-actions">
+        <button onclick="editVehicle('${V.id}')">Modifier le véhicule</button>
+        ${archived ? `<button onclick="unarchiveVehicle('${V.id}')">Désarchiver</button>` : `<button onclick="archiveVehicle('${V.id}')">Archiver (véhicule rendu)</button>`}
+        ${sorted.length > 0 && !archived ? `<button class="risky" onclick="resetEntries()">Réinitialiser les relevés</button>` : ''}
+        <button class="risky" onclick="deleteVehicle('${V.id}')">Supprimer ce véhicule</button>
+      </div>
+    </div>`}
+    ${returnedHtml}
     <div class="footer">Pock · ${pockStorageLabel()}</div>
   `;
   const wrapW = document.querySelector(".chart-wrap")?.clientWidth;
@@ -621,6 +630,9 @@ function render() {
   const targetW = wrapW ? Math.max(300, Math.min(700, wrapW)) : chartW;
   if (Math.abs(targetW - chartW) > 8) { chartW = targetW; render(); }
 }
+
+// Changer de véhicule depuis le bas de page : montrer le haut du nouvel écran.
+function renderTop() { render(); window.scrollTo(0, 0); }
 
 function vehicleFormHtml(v) {
   const editing = !!v;
@@ -703,7 +715,7 @@ function addVehicle() {
   render();
 }
 
-function editVehicle(id) { activeId = id; localStorage.setItem(ACTIVE_KEY, id); editingVehicle = true; showAddVehicle = false; render(); }
+function editVehicle(id) { activeId = id; localStorage.setItem(ACTIVE_KEY, id); editingVehicle = true; showAddVehicle = false; render(); document.getElementById("vName")?.closest(".card").scrollIntoView(); }
 
 function saveVehicleEdit() {
   const V = getVehicle(); if (!V) return;
@@ -729,13 +741,14 @@ function archiveVehicle(id) {
   // Le véhicule rendu n'est plus celui qu'on suit : passer au premier en cours.
   const next = vehicles.find(x => !isArchived(x));
   if (next && activeId === id) { activeId = next.id; localStorage.setItem(ACTIVE_KEY, activeId); }
-  render();
+  showAllEntries = false;
+  renderTop();
 }
 function unarchiveVehicle(id) {
   const v = vehicles.find(x => x.id === id); if (!v) return;
   delete v.returnedOn;
   saveVehicles();
-  render();
+  renderTop();
 }
 // Suppression = définitive, et propagée par la sync aux autres appareils :
 // avec des relevés, il faut retaper le nom du véhicule (panel 2026-12-21).
@@ -756,7 +769,8 @@ function deleteVehicle(id) {
   delete entriesCache[id];
   activeId = (vehicles.find(x => !isArchived(x)) || vehicles[0])?.id || "";
   localStorage.setItem(ACTIVE_KEY, activeId);
-  render();
+  showAllEntries = false;
+  renderTop();
 }
 
 function resetEntries() {
@@ -770,7 +784,7 @@ function resetEntries() {
   render();
 }
 
-function switchVehicle(id) { activeId = id; localStorage.setItem(ACTIVE_KEY, id); editingId = null; showAddVehicle = false; editingVehicle = false; render(); }
+function switchVehicle(id) { activeId = id; localStorage.setItem(ACTIVE_KEY, id); editingId = null; showAllEntries = false; showAddVehicle = false; editingVehicle = false; renderTop(); }
 
 function addEntry() {
   const V = getVehicle(); if (!V) return;

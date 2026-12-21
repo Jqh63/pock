@@ -199,8 +199,8 @@ with sync_playwright() as p:
     body = pg.inner_text("#app").replace("\u202f", " ").replace("\xa0", " ")
     check("15c bandeau « Rendu le 21 déc. 2026 — archivé »", "Rendu le 21 déc. 2026" in body and "30 123 km" in body, body[:300])
     check("15d plus de saisie ni de coût projeté", pg.locator("#inputKm").count() == 0 and "Projeté fin de contrat" not in body, body[:300])
-    sel = pg.inner_text(".selector").lower()
-    check("15e sélecteur : « Rendus » après le véhicule en cours", sel.index("autre") < sel.index("rendus") < sel.index("voiture") and "rendu le" in sel, sel)
+    top, low = pg.locator(".selector").first.inner_text().lower(), pg.inner_text(".returned").lower()
+    check("15e véhicule rendu hors du sélecteur du haut, listé en bas", "autre" in top and "voiture" not in top and "voiture" in low and "rendu le" in low, (top, low))
     pg.get_by_role("button", name="Désarchiver").click()
     vs = pg.evaluate("JSON.parse(localStorage.getItem('pock-km-vehicles'))")
     check("15f désarchiver retire la date, saisie revenue", "returnedOn" not in vs[0] and pg.locator("#inputKm").count() == 1, vs[0])
@@ -281,6 +281,38 @@ with sync_playwright() as p:
         sw: [...document.querySelectorAll('.swatch')].map(e => e.getBoundingClientRect()).every(r => r.width >= 40 && r.height >= 40)})""")
     check("17l 320 px : pastilles ≥ 40 px, aucun débordement", geo["over"] <= 0 and geo["sw"], geo)
     ctx.close()
+
+    # 18 (2026-12-21, refonte de l'écran) : rendus en bas, saisie en haut, gestes
+    #    rares en bas, date de saisie entière à 320 px, aucun relevé caché sans le dire.
+    many = [{"id": f"e{i}", "date": f"2026-{i:02d}-01", "km": 20000 + i * 900} for i in range(1, 9)]
+    three = [dict(two[1], id="t0", name="Rendue", returnedOn="2026-11-30")] + two
+    pg, _ = open_app(b, three, many, now="2026-12-21T12:00:00+01:00")
+    pg.set_viewport_size({"width": 320, "height": 640}); pg.reload()
+    y = pg.evaluate("""() => { const t = s => document.querySelector(s).getBoundingClientRect().top + scrollY;
+        return [t('.sel-add'), t('#inputKm'), t('.hero-delta'), t('.manage'), t('.returned')]; }""")
+    check("18a ordre : + , saisie, écart, gestion, véhicules rendus", y == sorted(y) and len(set(y)) == 5, y)
+    check("18b 320 px : saisie visible sans défiler", y[1] + 44 < 640, y[1])
+    w = pg.evaluate("[document.querySelector('#inputDate').getBoundingClientRect().width, document.documentElement.scrollWidth - innerWidth]")
+    check("18c 320 px : date de saisie entière (≥ 160 px), aucun débordement", w[0] >= 160 and w[1] <= 0, w)
+    n5 = pg.locator(".entry").count(); pg.get_by_role("button", name="Voir les 8 relevés").click()
+    check("18d 5 relevés puis les 8 à la demande", (n5, pg.locator(".entry").count()) == (5, 8), n5)
+    pg.locator("[aria-label='Modifier le relevé']").first.click()
+    g = pg.evaluate("""() => { const r = s => document.querySelector(s).getBoundingClientRect(), d = r('#editDateInput'), k = r('#editInput');
+        return [d.width, d.right <= k.left || d.bottom <= k.top, document.documentElement.scrollWidth - innerWidth]; }""")
+    check("18e 320 px : édition d'un relevé, date entière, sans chevauchement", g[0] >= 130 and g[1] and g[2] <= 0, g)
+    pg.click("button[aria-label='Annuler']")
+    pg.get_by_role("button", name="Modifier le véhicule").click()
+    vis = pg.evaluate("(() => { const r = document.getElementById('vName').getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; })()")
+    check("18f « Modifier » : le formulaire s'ouvre à l'écran", vis, vis)
+    pg.get_by_role("button", name="Annuler").click()
+    pg.locator(".returned .sel-btn").click()
+    check("18g ouvrir un véhicule rendu : haut de page, son nom", pg.evaluate("scrollY") == 0 and "Rendue" in pg.inner_text(".vehicle"), pg.inner_text(".vehicle"))
+    check("18h véhicule rendu : pas de tuile vide", pg.locator(".kpi").count() == 0, pg.locator(".kpi").count())
+    check("18i relevés de l'autre véhicule intacts", stored(pg) == many, stored(pg))
+    pg.evaluate("localStorage.setItem('pock-km-active', 'inconnu')"); pg.reload()
+    check("18j véhicule actif inconnu : un véhicule en cours, pas un rendu", "Voiture" in pg.inner_text(".vehicle"), pg.inner_text(".vehicle"))
+    pg, _ = open_app(b, scenic, [{"id": "a", "date": "2026-12-21", "km": 0}], now="2026-12-21T22:00:00+01:00")
+    check("18k véhicule neuf : pas de graphique vide ni de coût à 0 €", pg.locator(".chart-wrap").count() == 0 and "disponible après 30 jours" in pg.inner_text(".cost-card"), pg.inner_text(".cost-card"))
 
     # 14 (2026-12-15, « très long à s'ouvrir ») : le graphique à la largeur du cadre
     # (#80) dessinait la page 2 fois à chaque ouverture, et chaque date/nombre
