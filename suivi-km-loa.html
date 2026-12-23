@@ -329,7 +329,10 @@ const FMT_RATE = new Intl.NumberFormat("fr-FR", { minimumFractionDigits: 2, maxi
 // Une décimale : 99,6 % ne doit pas s'afficher « 100 % » avec des km restants.
 const FMT_PCT = new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 1 });
 const FMT_EUR = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 0 });
-function fmtDate(d) { return FMT_DATE.format(d); }
+// format() lève une erreur sur une date illisible (reçue par sync ou import) :
+// la page restait blanche, sans moyen de corriger le relevé.
+function formatDate(formatter, d) { return isNaN(d) ? "date invalide" : formatter.format(d); }
+function fmtDate(d) { return formatDate(FMT_DATE, d); }
 function fmtNum(n) { return typeof n === "number" ? FMT_NUM.format(n) : esc(n); }
 function deltaText(d) {
   const abs = Math.abs(d);
@@ -439,7 +442,7 @@ function render() {
   for (let m = 0; m <= C.durationMonths; m++) {
     const d = new Date(C.start);
     d.setMonth(d.getMonth() + m);
-    chartData.push({ month: m, label: FMT_MONTH.format(d), expected: Math.round(C.kmPerDay * daysBetween(C.start, d)) });
+    chartData.push({ month: m, label: formatDate(FMT_MONTH, d), expected: Math.round(C.kmPerDay * daysBetween(C.start, d)) });
   }
   // Plafonné à la fin du contrat : un relevé de restitution sortait du cadre.
   const entryPts = sorted.map(e => ({ month: Math.min(C.durationMonths, Math.max(0, daysBetween(C.start, new Date(e.date))) / 30.44), km: drivenKm(V, e.km) }));
