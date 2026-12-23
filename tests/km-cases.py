@@ -361,6 +361,18 @@ with sync_playwright() as p:
     pg.click(".entries-more"); pg.locator(".sel-btn").first.click(); pg.locator(".sel-btn", has_text="Voiture").click()
     check("19q liste repliée au changement de véhicule", pg.locator(".entry").count() == 5, pg.locator(".entry").count())
 
+    # 20 (2026-12-23, scan de sécurité) : date illisible reçue par sync ou import :
+    #    la page restait blanche à chaque ouverture, sans moyen de corriger.
+    for label, veh, entries in (
+        ("relevé", vehicle("2025-01-01"), [{"id": "a", "date": "2025-06-01", "km": 6000}, {"id": "b", "date": "abc", "km": 9000}]),
+        ("début de contrat", vehicle("abc"), [{"id": "a", "date": "2025-06-01", "km": 6000}]),
+    ):
+        pg, _ = open_app(b, veh, entries)
+        txt = pg.locator("#app").inner_text()
+        check(f"20a {label} illisible : page affichée, date signalée", "date invalide" in txt.lower(), txt[:80])
+        check(f"20b {label} illisible : relevés toujours supprimables", pg.locator(".entry").count() == len(entries), pg.locator(".entry").count())
+        pg.context.close()
+
     # 14 (2026-12-15, « très long à s'ouvrir ») : le graphique à la largeur du cadre
     # (#80) dessinait la page 2 fois à chaque ouverture, et chaque date/nombre
     # recréait un formateur Intl (~100 par rendu).
