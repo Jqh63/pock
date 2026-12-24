@@ -92,7 +92,7 @@ CLAUDE.md               ← Router instructions IA (ce fichier)
 - `pock-km-vehicles` — configs véhicules : `[{id, name, color, startDate, durationMonths, kmPerYear, excessCostPerKm, kmTotal?, startKm?, returnedOn?}]` — `kmTotal` : forfait donné au total (prime sur `kmPerYear`, dérivé) ; `startKm` : compteur à la livraison, retranché des relevés
 - `pock-km-[vehicleId]` — relevés km par véhicule : `[{id, date, km}]` — les `id` sont désormais générés par `genId()` (timestamp base36 + random)
 - `pock-km-active` — id du dernier véhicule sélectionné
-- `pock-covoit-history` — historique covoiturage (20 derniers calculs)
+- `pock-covoit-history` — historique covoiturage (toutes les sorties, sans limite)
 - `pock-biblio-books` — collection de livres : `[{id, title, author, note, status, addedAt}]` — à l'import en masse, `addedAt` est staggéré (`base + index`) pour un tri date stable
 - `pock-sync-url` / `pock-sync-token` / `pock-sync-state` — config sync + état par app (`base`, `snap`, `dirty` ; `pock-sync-meta` = état d'avant 2026-10-11, inutilisé) (uniquement si la sync est activée). Ces clés ne matchent aucun préfixe d'app → jamais incluses dans les blobs poussés, ni dans l'export JSON du hub (`POCK_DEVICE_LOCAL`, depuis 2026-10-11 : le token sortait dans le fichier de sauvegarde)
 
@@ -138,7 +138,7 @@ Palette couleurs véhicules : `#3563e9`, `#00796b`, `#d97706`, `#9333ea`, `#dc26
 - Bouton Calculer toujours actif (pas de `disabled`), validation via `errorMsg` affiché en rouge
 - Messages d'erreur distincts : "Remplis tous les champs" vs "uniquement des nombres" vs "plus de voitures que de participants"
 - Barème de secours (dépliable, avec `aria-expanded`) au cas où l'app n'est pas accessible
-- Historique des 20 derniers calculs
+- Historique de toutes les sorties ; « Vider » demande confirmation
 - **esc() appliqué** sur les valeurs de formulaire et les dates d'historique (v13 a corrigé un oubli qui permettait un self-XSS)
 
 ### Biblio
