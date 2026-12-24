@@ -210,9 +210,13 @@ function doCalc() {
   render();
 }
 function doReset() { formKm = ""; formPart = ""; formDriv = ""; result = null; errorMsg = ""; render(); }
-function doSave() { if (!result) return; history = [{ ...result, date: new Date().toLocaleDateString("fr-FR") }, ...history.slice(0, 19)]; saveHistory(); render(); }
+function doSave() { if (!result) return; history = [{ ...result, date: new Date().toLocaleDateString("fr-FR") }, ...history]; saveHistory(); render(); }
 function toggleTiers() { syncForm(); showTiers = !showTiers; render(); }
-function clearHistory() { syncForm(); history = []; saveHistory(); render(); }
+function clearHistory() {
+  const n = history.length;
+  if (!confirm(`Supprimer ${n > 1 ? `les ${n} sorties` : 'la sortie'} de l'historique ?${pockSyncConfig() ? '\nEffacé aussi sur les autres appareils synchronisés.' : ''}`)) return;
+  syncForm(); history = []; saveHistory(); render();
+}
 
 render();
 </script>

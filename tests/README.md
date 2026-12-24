@@ -34,6 +34,10 @@ not block. `.github/workflows/tests.yml` runs `sync/tests` and the pre-push benc
   localement » without sync, « synchronisées » with it, updated as soon as sync
   is disabled (same label in the library footer); one list with the 4 apps, no
   horizontal overflow at 320 px. Single-engine. Run it after touching `index.html`.
+- `covoit-cases.py` — carpool history: a 21st trip drops none of the others,
+  clearing asks first (cancel keeps everything, the message mentions the other
+  devices when sync is on). Single-engine. Run it after touching
+  `covoiturage-rando.html`.
 - `import-guard.py` — the entry guard of `common.js`: an import file or a
   shared sync blob whose raw-interpolated fields (`id`, `color`, `bg`, `date`,
   `startDate`, `km`) could break out of their JS string or HTML attribute is
