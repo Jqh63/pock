@@ -69,7 +69,7 @@ La roadmap, les décisions d'architecture et le contexte plus large vivent dans 
 ## Arborescence du repo (15 fichiers à la racine, hors dotfiles)
 
 ```
-index.html              ← Hub + panneau Export/Import · ordre : Rando → Véhicules → Lecture → Données
+index.html              ← Hub + panneau Export/Import · une seule liste « Apps » (km, Tension, Covoiturage, Bibliothèque), puis Données
 covoiturage-rando.html  ← Calculateur covoiturage (0,30€/km)
 suivi-km-loa.html       ← Tracker km LOA (multi-véhicules)
 bibliotheque.html       ← Suivi de livres
@@ -202,7 +202,7 @@ if ('serviceWorker' in navigator) {
 2. Ajouter `<link rel="stylesheet" href="common.css">` dans le head
 3. Ajouter le lien retour `<a class="pock-back" href="index.html">← Pock</a>` en haut
 4. Ajouter `<script src="common.js"></script>` AVANT le script de l'app (pour que `esc`, `genId`, la registration SW soient dispo)
-5. Ajouter une carte dans `index.html` (emoji icon + couleur accent)
+5. Ajouter une carte dans `index.html` (emoji + nom + une ligne de détail), dans la liste « Apps »
 6. Ajouter le fichier à l'array `ASSETS` dans `sw.js`
 7. Bumper `CACHE_NAME` dans `sw.js` : date du jour (+ lettre si 2e déploiement), cf. CLAUDE.md § Versioning
 8. Documenter la clé localStorage utilisée (ce fichier + README.md)

@@ -19,14 +19,14 @@
   h1 { font-size:26px; font-weight:700; letter-spacing:-0.04em; text-align:center; margin-bottom:4px; }
   .tagline { text-align:center; font-size:13px; color:var(--text2); margin-bottom:32px; }
   .section-label { font-size:10px; font-weight:700; text-transform:uppercase; letter-spacing:0.08em; color:var(--text3); margin-bottom:10px; padding-left:4px; }
-  .cards { display:flex; flex-direction:column; gap:10px; margin-bottom:28px; }
-  a.card { display:block; text-decoration:none; background:var(--surface); border:1px solid var(--border); border-radius:16px; padding:20px 18px; transition:transform .15s,box-shadow .15s; color:var(--text); }
+  .cards { display:flex; flex-direction:column; gap:8px; margin-bottom:28px; }
+  a.card { display:flex; align-items:center; gap:14px; text-decoration:none; background:var(--surface); border:1px solid var(--border); border-radius:14px; padding:14px 16px; transition:transform .15s,box-shadow .15s; color:var(--text); }
   a.card:hover { transform:translateY(-2px); box-shadow:0 8px 24px rgba(0,0,0,.06); }
-  .card-icon { font-size:28px; margin-bottom:8px; }
-  .card-dots { display:flex; gap:6px; margin-bottom:10px; }
-  .card-dots span { width:28px; height:4px; border-radius:2px; }
-  .card-name { font-size:17px; font-weight:700; color:var(--text); margin-bottom:3px; letter-spacing:-0.01em; }
-  .card-detail { font-size:12px; color:var(--text2); line-height:1.4; }
+  .card-icon { font-size:26px; line-height:1; flex:none; }
+  .card-text { flex:1; min-width:0; }
+  .card-go { flex:none; font-size:20px; color:var(--text3); }
+  .card-name { display:block; font-size:16px; font-weight:700; color:var(--text); margin-bottom:3px; letter-spacing:-0.01em; }
+  .card-detail { display:block; font-size:12px; color:var(--text2); line-height:1.4; }
 
   /* Data panel */
   .data-toggle { width:100%; background:none; border:1px dashed var(--border); border-radius:12px; padding:12px; font-size:13px; color:var(--text2); cursor:pointer; font-family:var(--font-sans); display:flex; align-items:center; justify-content:center; gap:8px; transition:all .15s; }
@@ -47,8 +47,6 @@
   .data-input { width:100%; padding:10px 12px; font-size:16px; border:1px solid var(--border); border-radius:8px; background:var(--bg); color:var(--text); font-family:var(--font-sans); margin-bottom:8px; }
   .sync-status { font-size:12px; color:var(--text2); margin-bottom:10px; }
 
-  .footer { text-align:center; font-size:10px; color:var(--text3); margin-top:20px; }
-
   a.card { animation:pockFadeIn .35s ease both; }
   a.card:nth-child(2) { animation-delay:.06s; }
 
@@ -64,41 +62,29 @@
 <body>
 <div class="wrap">
   <h1>Pock</h1>
-  <p class="tagline">Pocket tools — hors-ligne, données dans le navigateur</p>
+  <p class="tagline" id="storageLabel">Données stockées localement</p>
 
-  <div class="section-label">Véhicules</div>
+  <div class="section-label">Apps</div>
   <div class="cards">
     <a class="card" href="suivi-km-loa.html">
-      <div class="card-dots" aria-hidden="true"><span style="background:#3563e9"></span><span style="background:#00796b"></span><span style="background:#d97706"></span></div>
-      <div class="card-name">Suivi km LOA</div>
-      <div class="card-detail">Véhicules d'exemple pré-configurés · Ajoutez vos véhicules · Graphique, écarts, relevés</div>
+      <span class="card-icon" aria-hidden="true">🚗</span>
+      <span class="card-text"><span class="card-name">Suivi km LOA</span><span class="card-detail">Relevés, écart au forfait, projection</span></span>
+      <span class="card-go" aria-hidden="true">›</span>
     </a>
-  </div>
-
-  <div class="section-label">Santé</div>
-  <div class="cards">
     <a class="card" href="hta.html">
-      <div class="card-icon" aria-hidden="true">🩺</div>
-      <div class="card-name">Tension</div>
-      <div class="card-detail">Automesure tensionnelle · cycle « règle des 3 » matin/soir sur 3 jours · moyenne et seuil HAS</div>
+      <span class="card-icon" aria-hidden="true">🩺</span>
+      <span class="card-text"><span class="card-name">Tension</span><span class="card-detail">Automesure, moyenne et seuil</span></span>
+      <span class="card-go" aria-hidden="true">›</span>
     </a>
-  </div>
-
-  <div class="section-label">Rando</div>
-  <div class="cards">
     <a class="card" href="covoiturage-rando.html">
-      <div class="card-icon" aria-hidden="true">🥾</div>
-      <div class="card-name">Covoiturage Rando</div>
-      <div class="card-detail">Calcul des frais de covoiturage · 0.30€/km · Historique sauvegardé</div>
+      <span class="card-icon" aria-hidden="true">🥾</span>
+      <span class="card-text"><span class="card-name">Covoiturage Rando</span><span class="card-detail">Partage des frais de route</span></span>
+      <span class="card-go" aria-hidden="true">›</span>
     </a>
-  </div>
-
-  <div class="section-label">Lecture</div>
-  <div class="cards">
     <a class="card" href="bibliotheque.html">
-      <div class="card-icon" aria-hidden="true">📚</div>
-      <div class="card-name">Ma Bibliothèque</div>
-      <div class="card-detail">Suivi de lectures, réservations et emprunts · Import rapide · Filtres par statut</div>
+      <span class="card-icon" aria-hidden="true">📚</span>
+      <span class="card-text"><span class="card-name">Ma Bibliothèque</span><span class="card-detail">Lectures, réservations et emprunts</span></span>
+      <span class="card-go" aria-hidden="true">›</span>
     </a>
   </div>
 
@@ -141,7 +127,6 @@
     <div id="dataMsg"></div>
   </div>
 
-  <div class="footer">Pock · Données stockées localement</div>
 </div>
 <script src="common.js"></script>
 <script>
@@ -190,6 +175,7 @@
     document.getElementById('syncStatus').textContent =
       cfg ? 'Sync activée vers ' + cfg.url : 'Sync désactivée.';
     if (cfg) syncUrl.value = cfg.url;
+    document.getElementById('storageLabel').textContent = pockStorageLabel();
   }
   refreshSyncStatus();
 
