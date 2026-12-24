@@ -2,8 +2,10 @@
 // La date bouge à CHAQUE déploiement ; la génération seulement sur une refonte
 // de fond. Seul marqueur de version : common.js en dérive le libellé affiché
 // (« v1 · 2026-11-07a », pied de page de chaque app). Convention : CLAUDE.md.
-const CACHE_NAME = 'pock-v1-2026-12-24b';
-const ASSETS = [
+const CACHE_NAME = 'pock-v1-2026-12-24c';
+// Sans l'un d'eux l'app ne marche pas hors ligne : tous présents, ou pas de
+// nouvelle version.
+const CORE = [
   './',
   './index.html',
   './suivi-km-loa.html',
@@ -12,7 +14,9 @@ const ASSETS = [
   './hta.html',
   './common.css',
   './common.js',
-  './manifest.json',
+  './manifest.json'
+];
+const ICONS = [
   './icon-192-v2.png',
   './icon-512-v2.png',
   './apple-touch-icon-v2.png',
@@ -20,24 +24,30 @@ const ASSETS = [
   './icon-monochrome-v2.png'
 ];
 
-// Précache par fichier (pas addAll) : un seul 404/timeout ne doit pas
-// faire échouer toute l'install. Request{cache:'reload'} force une
-// lecture réseau fraîche — sinon le cache HTTP du navigateur peut
-// servir une copie périmée d'un asset et la précacher dans le nouveau
-// CACHE, annulant l'effet du bump (acquis de la PWA WoL).
-function precache(c) {
-  return Promise.all(ASSETS.map(f =>
-    c.add(new Request(f, { cache: 'reload' })).catch(() => {})
-  ));
+// Tout télécharger PUIS créer le cache : un fichier essentiel manqué fait
+// échouer l'install, l'ancienne version et son cache restent en place et le
+// navigateur réessaie à la prochaine recherche de mise à jour. Avant le
+// 2026-12-24 l'échec était ignoré et l'ancien cache effacé ⇒ page blanche hors
+// ligne. Le cache n'existe donc que complet : common.js en tire la version.
+// Request{cache:'reload'} : lecture réseau fraîche, sinon le cache HTTP du
+// navigateur peut servir une copie périmée (acquis de la PWA WoL).
+function precache() {
+  const get = f => fetch(new Request(f, { cache: 'reload' })).then(r => {
+    if (!r.ok) throw new Error(f + ' : HTTP ' + r.status);
+    return r;
+  });
+  const icons = ICONS.map(f => get(f).catch(() => null));
+  return Promise.all(CORE.map(get)).then(core =>
+    Promise.all(icons).then(ic => caches.open(CACHE_NAME).then(c => Promise.all(
+      core.map((r, i) => c.put(CORE[i], r))
+        .concat(ic.map((r, i) => r && c.put(ICONS[i], r).catch(() => {})))
+    ))));
 }
 
 self.addEventListener('install', e => {
-  // skipWaiting() appelé tout de suite (hors waitUntil), PAS enchaîné après le
-  // précache : sinon le nouveau SW reste en 'waiting' tant que le fetch réseau
-  // de tous les assets n'est pas fini → controllerchange tardif → l'utilisateur
-  // doit forcer un refresh. Le précache continue dans waitUntil ; les miss
-  // retombent sur le réseau via le handler fetch (acquis de la PWA WoL).
-  e.waitUntil(caches.open(CACHE_NAME).then(precache));
+  // skipWaiting() : prendre la main sans attendre la fermeture des onglets.
+  // L'activation attend quand même la fin du précache (waitUntil).
+  e.waitUntil(precache());
   self.skipWaiting();
 });
 
@@ -50,7 +60,7 @@ self.addEventListener('activate', e => {
       // si le cache est vide. Le refill sur miss (fetch ci-dessous) couvre le
       // reste de la vie du SW.
       .then(() => caches.open(CACHE_NAME))
-      .then(c => c.keys().then(keys => keys.length ? null : precache(c)))
+      .then(c => c.keys().then(keys => keys.length ? null : precache().catch(() => {})))
       .then(() => self.clients.claim())
   );
 });

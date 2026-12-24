@@ -38,6 +38,12 @@ not block. `.github/workflows/tests.yml` runs `sync/tests` and the pre-push benc
   clearing asks first (cancel keeps everything, the message mentions the other
   devices when sync is on). Single-engine. Run it after touching
   `covoiturage-rando.html`.
+- `update-safety.py` — a service worker update on a real local server: an
+  untouched page reloads by itself, a page in use keeps its entry and offers
+  « Nouvelle version · Recharger », the footer names the version actually
+  running (no ✓ while the next one installs), a failed core file keeps the old
+  version working offline until the next try, a failed icon does not block.
+  Single-engine. Run it after touching `sw.js` or the top of `common.js`.
 - `import-guard.py` — the entry guard of `common.js`: an import file or a
   shared sync blob whose raw-interpolated fields (`id`, `color`, `bg`, `date`,
   `startDate`, `km`) could break out of their JS string or HTML attribute is

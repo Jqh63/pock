@@ -94,12 +94,37 @@ if ('serviceWorker' in navigator) {
     if (!document.hidden) forceSwCheck();
   });
   setInterval(() => { if (!document.hidden) forceSwCheck(); }, 5 * 60 * 1000); // filet si l'app reste ouverte des heures
+  // Rechargement automatique seulement si la page n'a pas encore été touchée :
+  // il effaçait une saisie commencée pendant la mise à jour. Sinon un bouton le
+  // propose ; la page suivante ouverte dans Pock est de toute façon à jour.
+  let touched = false;
+  ['pointerdown', 'keydown', 'input'].forEach(t =>
+    window.addEventListener(t, () => { touched = true; }, { capture: true, passive: true }));
   let refreshing = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
     if (refreshing || !hadController) return;
     refreshing = true;
-    window.location.reload();
+    if (touched) pockOfferReload(); else window.location.reload();
   });
+}
+
+function pockOfferReload() {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.id = 'pockUpdateReady';
+  b.className = 'sync-pending update-ready';
+  b.textContent = 'Nouvelle version · Recharger';
+  b.addEventListener('click', () => window.location.reload());
+  document.body.appendChild(b);
+}
+
+// Caches de la version qui tourne DANS CETTE PAGE : lus une fois au chargement.
+// Relus plus tard, ils contiendraient la version suivante, déjà installée mais
+// pas encore chargée ⇒ ✓ à tort. 1re visite (ou cache évincé) : lecture directe.
+const pockBootCaches = window.caches && navigator.serviceWorker && navigator.serviceWorker.controller
+  ? caches.keys().catch(() => []) : Promise.resolve([]);
+function pockCacheNames() {
+  return pockBootCaches.then(names => pockVersionLabel(names) ? names : caches.keys());
 }
 
 // ---------- Version affichée ----------
@@ -133,7 +158,7 @@ function pockVersionLabel(names) {
 // visite le cache n'existe pas encore au chargement (même piège que la PWA).
 function pockWithVersion(paint) {
   if (!window.caches) return;
-  const emit = () => caches.keys()
+  const emit = () => pockCacheNames()
     .then(names => { const l = pockVersionLabel(names); if (l) paint(l); })
     .catch(() => {});
   emit();
@@ -170,7 +195,7 @@ function pockVersionState(raw, label, now) {
 
 // Dernière version publiée ? Le serveur fait foi : sw.js relu sur le réseau
 // (no-store), son CACHE_NAME comparé à celui qui tourne. (courant, serveur) →
-// 'latest' (✓), 'newer' (⟳ : le SW est en train de la charger, reload auto)
+// 'latest' (✓), 'newer' (⟳ : le SW la charge, ou elle attend un rechargement)
 // ou null (pas de verdict : hors ligne, réponse illisible, ou serveur en
 // retard sur l'appareil — le CDN de GitHub Pages peut servir l'ancien sw.js
 // quelques minutes après un déploiement). Jamais de ✓ sans avoir vérifié.
@@ -192,7 +217,7 @@ function pockServerCacheName() {
 // Le nom de cache qui tourne (le plus haut des nôtres), pour la comparaison.
 function pockCurrentCacheName() {
   if (!window.caches) return Promise.resolve(null);
-  return caches.keys().then(names => {
+  return pockCacheNames().then(names => {
     let best = null, bestKey = null;
     names.forEach(n => {
       const c = pockParseCacheName(n);
@@ -228,7 +253,7 @@ function pockShowVersion() {
     b.textContent = glyph;
     b.hidden = true;
     b.addEventListener('click', () => {
-      // ⟳ : le SW recharge seul dès qu'il a pris la main ; l'appui recharge tout
+      // ⟳ : le SW recharge seul une page pas encore touchée ; l'appui recharge tout
       // de suite (même règle que la PWA WoL et dash-pat).
       if (id === 'pockNewer') { window.location.reload(); return; }
       const same = !detail.hidden && detail.dataset.from === id;
@@ -272,7 +297,7 @@ function pockShowVersion() {
       const now = pockFmtWhen(Date.now(), false);
       setMark(latest, v === 'latest' && ('Dernière version publiée (vérifié à ' + now + ')'));
       setMark(newer, v === 'newer' &&
-        ('Version plus récente publiée : ' + pockVersionLabel([srv]) + ' — rechargement automatique, appuyer pour recharger maintenant'));
+        ('Version plus récente publiée : ' + pockVersionLabel([srv]) + ' — appuyer pour recharger'));
     });
   };
   check();

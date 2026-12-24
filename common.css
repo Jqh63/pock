@@ -94,6 +94,8 @@ textarea:focus-visible {
   box-shadow: 0 4px 16px rgba(0,0,0,.18); cursor: pointer;
 }
 .sync-pending[hidden] { display: none; }
+/* En haut : ne recouvre ni les boutons de saisie ni le bandeau de sync. */
+.update-ready { top: calc(12px + env(safe-area-inset-top)); bottom: auto; }
 
 /* Version (common.js, dérivée du cache SW) : pied de page de chaque app +
    marques ✓ (dernière version publiée), ⟳ (plus récente en chargement),
