@@ -263,7 +263,7 @@ function render() {
     </div>
     <div class="pills">${pillsHtml}</div>
     <div class="book-list">${booksHtml}</div>
-    ${books.length > 0 ? `<div class="footer"><button class="btn-danger" onclick="resetAll()">Tout supprimer</button><div class="footer-text">Pock · Données stockées localement</div></div>` : '<div class="footer"><div class="footer-text">Pock · Données stockées localement</div></div>'}
+    <div class="footer">${books.length > 0 ? '<button class="btn-danger" onclick="resetAll()">Tout supprimer</button>' : ''}<div class="footer-text">Pock · ${pockStorageLabel()}</div></div>
   `;
 
   // Bind search & sort (preserve cursor position on search)

@@ -30,6 +30,10 @@ not block. `.github/workflows/tests.yml` runs `sync/tests` and the pre-push benc
   report, thumb entry (focus on SYS, auto-advance, Enter), 44 px targets, AA
   contrast of the timer, next series in words, « finish and share » at 18/18,
   a cycle started in the evening (evening D1 → morning D4 is complete). Single-engine. Run it after touching `hta.html`.
+- `hub-cases.py` — the hub tells where the data lives: subtitle « stockées
+  localement » without sync, « synchronisées » with it, updated as soon as sync
+  is disabled (same label in the library footer); one list with the 4 apps, no
+  horizontal overflow at 320 px. Single-engine. Run it after touching `index.html`.
 - `import-guard.py` — the entry guard of `common.js`: an import file or a
   shared sync blob whose raw-interpolated fields (`id`, `color`, `bg`, `date`,
   `startDate`, `km`) could break out of their JS string or HTML attribute is
