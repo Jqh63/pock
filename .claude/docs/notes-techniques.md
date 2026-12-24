@@ -203,7 +203,7 @@ if ('serviceWorker' in navigator) {
 3. Ajouter le lien retour `<a class="pock-back" href="index.html">← Pock</a>` en haut
 4. Ajouter `<script src="common.js"></script>` AVANT le script de l'app (pour que `esc`, `genId`, la registration SW soient dispo)
 5. Ajouter une carte dans `index.html` (emoji + nom + une ligne de détail), dans la liste « Apps »
-6. Ajouter le fichier à l'array `ASSETS` dans `sw.js`
+6. Ajouter le fichier à la liste `CORE` dans `sw.js`
 7. Bumper `CACHE_NAME` dans `sw.js` : date du jour (+ lettre si 2e déploiement), cf. CLAUDE.md § Versioning
 8. Documenter la clé localStorage utilisée (ce fichier + README.md)
 9. Tester iOS Safari (font-size 16px+, inputmode, tap targets) et Android Chrome

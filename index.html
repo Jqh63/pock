@@ -221,7 +221,7 @@
     }
     if (window.caches) {
       // Même parser que le pied de page (common.js) : pas de 2e tri qui drift.
-      caches.keys().then(names => {
+      pockCacheNames().then(names => {
         document.getElementById('diagVersion').textContent =
           'Version : ' + (pockVersionLabel(names) || 'cache absent (offline indisponible)');
       }).catch(() => {});

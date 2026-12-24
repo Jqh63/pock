@@ -249,7 +249,7 @@ with serve_repo() as base, sync_playwright() as p:
         check((ok, new) == (want_ok, want_new), f"{name} → ✓={ok} ⟳={new}")
         if new:
             t = page.get_attribute("#pockNewer", "title")
-            check(t == "Version plus récente publiée : v1 · 2099-01-01 — rechargement automatique, appuyer pour recharger maintenant",
+            check(t == "Version plus récente publiée : v1 · 2099-01-01 — appuyer pour recharger",
                   f"détail ⟳ → {t!r}")
             page.evaluate("window.__avantReload = 1")
             try:
